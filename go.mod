@@ -19,7 +19,7 @@ require (
 	github.com/apstndb/memebridge v0.8.0
 	github.com/apstndb/protoyaml v0.2.0
 	github.com/apstndb/spancodec v0.1.2
-	github.com/apstndb/spanemuboost v0.4.11
+	github.com/apstndb/spanemuboost v0.4.12
 	github.com/apstndb/spaniter v0.3.1
 	github.com/apstndb/spanner-docs-embed v0.0.0-20260312161525-0136df2da2a6
 	github.com/apstndb/spannerplan v0.3.3
