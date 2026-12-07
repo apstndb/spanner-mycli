@@ -48,7 +48,7 @@ require (
 	github.com/pelletier/go-toml v1.9.5
 	github.com/samber/lo v1.53.0
 	github.com/sourcegraph/conc v0.3.0
-	github.com/spf13/afero v1.16.0
+	github.com/spf13/afero v1.16.1
 	github.com/stretchr/testify v1.12.1
 	github.com/testcontainers/testcontainers-go v0.45.0
 	github.com/vbauerster/mpb/v8 v8.16.3
