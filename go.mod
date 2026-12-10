@@ -35,7 +35,7 @@ require (
 	github.com/gocql/gocql v1.7.0
 	github.com/google/go-cmp v0.7.0
 	github.com/google/shlex v0.0.0-20191202100458-e7afc7fbc510
-	github.com/googleapis/go-spanner-cassandra v0.7.5
+	github.com/googleapis/go-spanner-cassandra v0.7.6
 	github.com/grpc-ecosystem/go-grpc-middleware/v2 v2.3.4
 	github.com/hymkor/go-multiline-ny v0.23.1
 	github.com/junegunn/fzf v0.75.0
