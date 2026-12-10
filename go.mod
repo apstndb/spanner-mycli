@@ -42,7 +42,7 @@ require (
 	github.com/k0kubun/pp/v3 v3.5.4
 	github.com/kballard/go-shellquote v0.0.0-20180428030007-95032a82bc51
 	github.com/klauspost/compress v1.20.5
-	github.com/modelcontextprotocol/go-sdk v1.9.0
+	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/nyaosorg/go-readline-ny v1.16.2
 	github.com/olekukonko/tablewriter v1.1.5
 	github.com/pelletier/go-toml v1.9.5
