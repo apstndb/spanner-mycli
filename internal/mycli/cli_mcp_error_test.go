@@ -22,6 +22,18 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
+func TestMCPOutputPreview(t *testing.T) {
+	t.Parallel()
+	for _, sep := range []string{"\n", "\r", "\r\n"} {
+		if got := mcpOutputPreview("header" + sep + "row"); got != "header" {
+			t.Errorf("preview with %q = %q, want header", sep, got)
+		}
+	}
+	if got, want := mcpOutputPreview(strings.Repeat("x", 101)+"\nrow"), strings.Repeat("x", 97)+"..."; got != want {
+		t.Errorf("preview = %q, want %q", got, want)
+	}
+}
+
 func TestMCPExecuteStatementIsError(t *testing.T) {
 	t.Parallel()
 	session := newDetachedTestSession(io.Discard)

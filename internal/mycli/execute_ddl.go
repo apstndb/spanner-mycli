@@ -50,11 +50,17 @@ func marshalDDLProtoDescriptors(session *Session) ([]byte, error) {
 	return proto.Marshal(fds)
 }
 
-// replacerForProgress replaces tabs and newlines to avoid breaking progress bars.
 var replacerForProgress = strings.NewReplacer(
+	"\r\n", " ",
+	"\r", " ",
 	"\n", " ",
 	"\t", " ",
 )
+
+func progressLabel(text string) string {
+	// Truncate caps each line separately, so flatten the label first.
+	return tabwrap.Truncate(replacerForProgress.Replace(text), 40, "...")
+}
 
 func newProgressWithTTY(ctx context.Context, session *Session) *mpb.Progress {
 	if session == nil || session.systemVariables == nil || session.systemVariables.StreamManager == nil {
@@ -121,7 +127,7 @@ func submitDdlStatements(ctx context.Context, session *Session, ddls []string, p
 				bar := p.AddBar(int64(100),
 					mpb.PrependDecorators(
 						decor.Spinner(nil, decor.WCSyncSpaceR),
-						decor.Name(tabwrap.Truncate(replacerForProgress.Replace(ddl), 40, "..."), decor.WCSyncSpaceR),
+						decor.Name(progressLabel(ddl), decor.WCSyncSpaceR),
 						decor.Percentage(decor.WCSyncSpace),
 						decor.Elapsed(decor.ET_STYLE_MMSS, decor.WCSyncSpace)),
 					mpb.BarRemoveOnComplete(),
