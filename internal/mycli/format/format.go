@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io"
 	"slices"
-	"strings"
 
 	"github.com/apstndb/go-tabwrap"
 	"github.com/apstndb/spanner-mycli/internal/mycli/iterutil"
@@ -44,24 +43,12 @@ func WriteTableWithParams(w io.Writer, rows []Row, columnNames []string, config 
 	return ExecuteWithFormatter(formatter, rows, columnNames, config)
 }
 
-// fitCell wraps or end-truncates text to width. Truncation is per existing
-// line because Condition.Truncate flattens newlines.
+// fitCell wraps or end-truncates text to width, one logical line at a time.
 func fitCell(cond *tabwrap.Condition, text string, width int, ellipsis bool) string {
 	if ellipsis {
-		return truncateLines(cond, text, width)
-	}
-	return cond.Wrap(text, width)
-}
-
-func truncateLines(cond *tabwrap.Condition, text string, width int) string {
-	if !strings.Contains(text, "\n") {
 		return cond.Truncate(text, width, ellipsisMarker)
 	}
-	lines := strings.Split(text, "\n")
-	for i, line := range lines {
-		lines[i] = cond.Truncate(line, width, ellipsisMarker)
-	}
-	return strings.Join(lines, "\n")
+	return cond.Wrap(text, width)
 }
 
 // fitRowPreserving applies wrap or per-line truncate to RawText, then
@@ -91,11 +78,8 @@ func wrapRowStyled(row Row, widths []int, rw *tabwrap.Condition) Row {
 	if len(widths) == 0 {
 		return row
 	}
-	rwCSI := &tabwrap.Condition{
-		TabWidth:         rw.TabWidth,
-		EastAsianWidth:   rw.EastAsianWidth,
-		ControlSequences: true,
-	}
+	rwCSI := rw.Clone()
+	rwCSI.ControlSequences = true
 	// Wrap the styled (Format()) text with ANSI-aware wrapping.
 	// The result is a PlainCell containing pre-styled text with SGR carry-over,
 	// so writeRowInternal's Formatters() path calls Format() which returns text as-is.

@@ -31,6 +31,14 @@ import (
 
 const mcpMaxOutputBytes = 1 << 20
 
+func mcpOutputPreview(text string) string {
+	// Truncate limits each line, so preview only the first one.
+	if i := strings.IndexAny(text, "\r\n"); i >= 0 {
+		text = text[:i]
+	}
+	return tabwrap.Truncate(text, 100, "...")
+}
+
 // ExecuteStatementArgs represents the arguments for the execute_statement tool
 type ExecuteStatementArgs struct {
 	Statement string `json:"statement" jsonschema:"Valid spanner-mycli statement to execute"`
@@ -158,7 +166,7 @@ func executeStatementHandler(cli *Cli) func(context.Context, *mcp.CallToolReques
 		slog.Debug("MCP response sent",
 			"output_length", len(text),
 			"duration", time.Since(start),
-			"output_preview", tabwrap.Truncate(text, 100, "..."))
+			"output_preview", mcpOutputPreview(text))
 
 		return result, nil, nil
 	}

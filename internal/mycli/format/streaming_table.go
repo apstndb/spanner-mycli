@@ -286,14 +286,13 @@ func naturalPreviewWidths(cond *tabwrap.Condition, headers []string, rows []Row)
 	if cond == nil {
 		cond = &tabwrap.Condition{}
 	}
-	wc := &widthCalculator{Condition: cond}
 	out := make([]int, len(headers))
 	for i, h := range headers {
-		out[i] = max(1, wc.maxWidth(h))
+		out[i] = max(1, cond.StringWidth(h))
 	}
 	for _, row := range rows {
 		for i := 0; i < len(out) && i < len(row); i++ {
-			out[i] = max(out[i], wc.maxWidth(row[i].RawText()))
+			out[i] = max(out[i], cond.StringWidth(row[i].RawText()))
 		}
 	}
 	return out

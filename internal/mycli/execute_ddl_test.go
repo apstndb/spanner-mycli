@@ -31,6 +31,17 @@ import (
 	"google.golang.org/grpc/status"
 )
 
+func TestProgressLabel(t *testing.T) {
+	t.Parallel()
+	if got, want := progressLabel("CREATE\r\nTABLE\tT\r(a\nINT64)"), "CREATE TABLE T (a INT64)"; got != want {
+		t.Errorf("progressLabel = %q, want %q", got, want)
+	}
+	line := strings.Repeat("x", 30)
+	if got, want := progressLabel(line+"\r\n"+line), line+" xxxxxx..."; got != want {
+		t.Errorf("progressLabel = %q, want %q", got, want)
+	}
+}
+
 // TestDdlCancellationError verifies that a canceled DDL wait produces an error that surfaces
 // the still-running operation ID, points the user at SHOW OPERATION, and preserves the
 // underlying context cause so errors.Is keeps working for callers.

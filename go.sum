@@ -78,8 +78,8 @@ github.com/apstndb/go-grpcinterceptors v0.0.0-20241120095005-f07edaf5bdfe h1:77G
 github.com/apstndb/go-grpcinterceptors v0.0.0-20241120095005-f07edaf5bdfe/go.mod h1:f/6/38gdf0Vz+uYGVDtVaHzL4ho6JduiF/v/ngQVWos=
 github.com/apstndb/go-jq-yamlformat v0.0.0-20250724144043-044ee62273ff h1:qcDUJzSKYWPlv8KyEHThTJpMyg/z4iMjCTpWxKWyCrA=
 github.com/apstndb/go-jq-yamlformat v0.0.0-20250724144043-044ee62273ff/go.mod h1:klldr+wegB1KZME56IMyXEbpWdlnpstoHwJLXiHs6o8=
-github.com/apstndb/go-tabwrap v0.1.4 h1:havRzBHehrCzUSHtaeF9oaSK+R53+aEUXQP37OBQ41E=
-github.com/apstndb/go-tabwrap v0.1.4/go.mod h1:duMNZZhNjqj/VXR2AXJN1MWko2RyIytSP1NJyhMmUV4=
+github.com/apstndb/go-tabwrap v0.2.0 h1:jCMIY32ZpxoLmUPuDvJlsqBrm4B4NE21jsi6bnlyDDc=
+github.com/apstndb/go-tabwrap v0.2.0/go.mod h1:duMNZZhNjqj/VXR2AXJN1MWko2RyIytSP1NJyhMmUV4=
 github.com/apstndb/go-yamlformat v0.0.0-20250624144133-5961930dd0ba h1:l9MMbSfCb/JBF3wY3HuDM6cB5Y0AzGkXbmVzQ87J1vU=
 github.com/apstndb/go-yamlformat v0.0.0-20250624144133-5961930dd0ba/go.mod h1:adI+0n+0AY1J+qhb7UbW3HjsUD15JCQPIih7FHLcrI4=
 github.com/apstndb/gsqlutils v0.0.0-20260813143423-9e5dff7c7357 h1:p+BkwgLeIL5MM9wvhaGLw2NlZsvNjiK6lXMHfKVWa9w=

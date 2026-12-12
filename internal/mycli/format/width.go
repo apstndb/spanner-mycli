@@ -7,7 +7,6 @@ import (
 	"maps"
 	"math"
 	"slices"
-	"strings"
 
 	"github.com/apstndb/go-tabwrap"
 	"github.com/apstndb/spanner-mycli/enums"
@@ -54,7 +53,7 @@ func deriveColumnHints(wc *widthCalculator, numCols int, rows []Row) []ColumnHin
 				break
 			}
 			if IsNoWrap(cell) {
-				w := wc.maxWidth(cell.RawText())
+				w := wc.StringWidth(cell.RawText())
 				hints[i].PreferredMinWidth = max(hints[i].PreferredMinWidth, w)
 			}
 		}
@@ -119,11 +118,6 @@ type widthCalculator struct{ Condition *tabwrap.Condition }
 
 func (wc *widthCalculator) StringWidth(s string) int {
 	return wc.Condition.StringWidth(s)
-}
-
-func (wc *widthCalculator) maxWidth(s string) int {
-	// splitLines is the package-local newline iterator defined at the bottom of this file.
-	return loi.Max(loi.Map(splitLines(s), wc.StringWidth))
 }
 
 func asc[T cmp.Ordered](left, right T) int {
@@ -219,7 +213,7 @@ func (wc *widthCalculator) maxIndex(ignoreMax int, adjustWidths []int, seq iter.
 }
 
 func (wc *widthCalculator) countWidth(ss []string) iter.Seq[WidthCount] {
-	counts := lo.CountValuesBy(ss, wc.maxWidth)
+	counts := lo.CountValuesBy(ss, wc.StringWidth)
 	return loi.Map(
 		slices.Values(slices.Sorted(maps.Keys(counts))),
 		func(w int) WidthCount {
@@ -268,34 +262,17 @@ func (wc *widthCalculator) adjustByHeader(headers []string, availableWidth int) 
 // wrapLinesForWidth counts how many visual lines a string occupies at the given column width.
 // Used by MarginalCostStrategy and tests. Returns at least 1.
 func wrapLinesForWidth(wc *widthCalculator, s string, colWidth int) int {
-	if colWidth <= 0 {
-		return 1
-	}
-	total := 0
-	for line := range splitLines(s) {
-		w := wc.StringWidth(line)
-		if w <= colWidth {
-			total++
-		} else {
-			total += (w + colWidth - 1) / colWidth
-		}
-	}
-	return max(total, 1)
-}
-
-// splitLines splits s on newlines, returning an iterator.
-func splitLines(s string) iter.Seq[string] {
-	return func(yield func(string) bool) {
-		for {
-			i := strings.IndexByte(s, '\n')
-			if i < 0 {
-				yield(s)
-				return
+	// Count source fragments without building all the rendered lines.
+	// Dividing total width by colWidth misses gaps before wide clusters
+	// and counts an indivisible overwide token more than once.
+	for n := 1; ; n++ {
+		cut := wc.Condition.Cut(s, colWidth)
+		if cut.Rest == "" {
+			if cut.LineBreak != "" {
+				return n + 1 // A trailing natural break leaves an empty line.
 			}
-			if !yield(s[:i]) {
-				return
-			}
-			s = s[i+1:]
+			return n
 		}
+		s = cut.Rest
 	}
 }

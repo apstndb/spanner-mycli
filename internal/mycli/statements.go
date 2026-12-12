@@ -27,7 +27,6 @@ import (
 	"cloud.google.com/go/spanner"
 	"cloud.google.com/go/spanner/admin/database/apiv1/databasepb"
 	sppb "cloud.google.com/go/spanner/apiv1/spannerpb"
-	"github.com/apstndb/go-tabwrap"
 	"github.com/apstndb/gsqlutils"
 	"github.com/apstndb/memebridge"
 	"github.com/apstndb/spancodec"
@@ -391,7 +390,7 @@ func (s *ShowOperationStatement) executeSyncModeWithTicks(ctx context.Context, s
 			bar = p.AddBar(int64(100),
 				mpb.PrependDecorators(
 					decor.Spinner(nil, decor.WCSyncSpaceR),
-					decor.Name(tabwrap.Truncate(replacerForProgress.Replace(operationDesc), 40, "..."), decor.WCSyncSpaceR),
+					decor.Name(progressLabel(operationDesc), decor.WCSyncSpaceR),
 					decor.Percentage(decor.WCSyncSpace),
 					decor.Elapsed(decor.ET_STYLE_MMSS, decor.WCSyncSpace)),
 				mpb.BarRemoveOnComplete(),
