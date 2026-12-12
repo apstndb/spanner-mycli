@@ -161,16 +161,23 @@ func TestWrapLinesForWidth(t *testing.T) {
 	t.Parallel()
 
 	wc := newTestWidthCalculator()
+	wc.Condition.ControlSequences = true
 
 	tests := []struct {
-		name    string
-		text    string
-		width   int
-		wantMin int
+		name  string
+		text  string
+		width int
+		want  int
 	}{
 		{"fits", "hello", 10, 1},
 		{"exact", "hello", 5, 1},
-		{"wraps", "hello world", 5, 2},
+		{"wraps", "hello world", 5, 3},
+		{"wide clusters leave gaps", "日本語", 3, 3},
+		{"overwide cluster", "日", 1, 1},
+		{"indivisible tab", "ab\tX", 3, 3},
+		{"styled", "\x1b[31m日本語\x1b[0m", 3, 3},
+		{"empty", "", 2, 1},
+		{"trailing break", "ab\r\nc\r", 2, 3},
 		{"multiline", "hello\nworld", 10, 2},
 		{"zero width", "hello", 0, 1},
 	}
@@ -179,8 +186,11 @@ func TestWrapLinesForWidth(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			got := wrapLinesForWidth(wc, tt.text, tt.width)
-			if got < tt.wantMin {
-				t.Errorf("wrapLinesForWidth(%q, %d) = %d, want >= %d", tt.text, tt.width, got, tt.wantMin)
+			if got != tt.want {
+				t.Errorf("wrapLinesForWidth(%q, %d) = %d, want %d", tt.text, tt.width, got, tt.want)
+			}
+			if lines := wc.Condition.WrapLines(tt.text, tt.width, tt.width); got != len(lines) {
+				t.Errorf("count = %d, WrapLines returned %d lines", got, len(lines))
 			}
 		})
 	}

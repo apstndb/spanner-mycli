@@ -30,7 +30,7 @@ func TestFitCellTruncateLines(t *testing.T) {
 		t.Fatalf("wrap path should keep wrapping, got %q", got)
 	}
 
-	got := truncateLines(cond, "abcdefghij", 8)
+	got := fitCell(cond, "abcdefghij", 8, true)
 	if got != "abcde..." {
 		t.Fatalf("truncate ASCII = %q, want abcde...", got)
 	}
@@ -38,7 +38,14 @@ func TestFitCellTruncateLines(t *testing.T) {
 		t.Fatalf("truncated width %d > 8", w)
 	}
 
-	multiline := truncateLines(cond, "Name\nSTRING_TOO_LONG", 6)
+	if got := fitCell(cond, "abcdef\r\nabc\rabcdef", 4, true); got != "a...\r\nabc\ra..." {
+		t.Fatalf("CRLF and CR truncation = %q", got)
+	}
+	if got := fitCell(cond, "abcdef", 0, true); got != "" {
+		t.Fatalf("zero-width truncation = %q", got)
+	}
+
+	multiline := fitCell(cond, "Name\nSTRING_TOO_LONG", 6, true)
 	if !strings.Contains(multiline, "\n") {
 		t.Fatalf("multiline newline lost: %q", multiline)
 	}
@@ -51,7 +58,7 @@ func TestFitCellTruncateLines(t *testing.T) {
 	}
 
 	for _, width := range []int{1, 2} {
-		got := truncateLines(cond, "abcdef", width)
+		got := fitCell(cond, "abcdef", width, true)
 		if w := cond.StringWidth(got); w > width {
 			t.Fatalf("width %d result %q has display width %d", width, got, w)
 		}
@@ -59,23 +66,36 @@ func TestFitCellTruncateLines(t *testing.T) {
 			t.Fatalf("width %d should truncate, got %q", width, got)
 		}
 	}
-	if got := truncateLines(cond, "abcdef", 1); got != "." {
+	if got := fitCell(cond, "abcdef", 1, true); got != "." {
 		t.Fatalf("width 1 = %q, want .", got)
 	}
-	if got := truncateLines(cond, "abcdef", 2); got != ".." {
+	if got := fitCell(cond, "abcdef", 2, true); got != ".." {
 		t.Fatalf("width 2 = %q, want ..", got)
 	}
 
-	cjk := truncateLines(cond, "日本語テスト", 5)
+	cjk := fitCell(cond, "日本語テスト", 5, true)
 	if w := cond.StringWidth(cjk); w > 5 {
 		t.Fatalf("CJK width %d > 5 for %q", w, cjk)
 	}
-	combining := truncateLines(cond, "e\u0301 extra text", 4)
+	combining := fitCell(cond, "e\u0301 extra text", 4, true)
 	if w := cond.StringWidth(combining); w > 4 {
 		t.Fatalf("combining width %d > 4 for %q", w, combining)
 	}
 	if !strings.Contains(combining, "e\u0301") && !strings.HasPrefix(combining, "...") {
 		t.Fatalf("combining cluster dropped: %q", combining)
+	}
+}
+
+func TestWrapRowStyledPreservesCondition(t *testing.T) {
+	t.Parallel()
+	cond := &tabwrap.Condition{TabWidth: 2, TrimTrailingSpace: true}
+	row := StringsToRow("\x1b[31ma\x1b[0m\tb ")
+	got := wrapRowStyled(row, []int{4}, cond)
+	if text := got[0].RawText(); text != "\x1b[31ma\x1b[0m b" {
+		t.Errorf("styled text = %q", text)
+	}
+	if cond.ControlSequences {
+		t.Error("wrapRowStyled modified the caller's condition")
 	}
 }
 

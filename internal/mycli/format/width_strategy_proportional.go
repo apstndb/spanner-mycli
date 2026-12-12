@@ -34,12 +34,12 @@ func (ProportionalStrategy) CalculateWidths(wc *widthCalculator, availableWidth 
 	// Compute natural width per column (max across header + all rows).
 	naturalWidths := make([]int, numCols)
 	for i, h := range headers {
-		naturalWidths[i] = wc.maxWidth(h)
+		naturalWidths[i] = wc.StringWidth(h)
 	}
 	for _, row := range rows {
 		for i := range numCols {
 			if i < len(row) {
-				w := wc.maxWidth(row[i].RawText())
+				w := wc.StringWidth(row[i].RawText())
 				naturalWidths[i] = max(naturalWidths[i], w)
 			}
 		}

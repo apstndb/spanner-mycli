@@ -14,7 +14,7 @@ require (
 	github.com/apstndb/developerknowledge-go v0.3.3
 	github.com/apstndb/genaischema v0.2.0
 	github.com/apstndb/go-grpcinterceptors v0.0.0-20241120095005-f07edaf5bdfe
-	github.com/apstndb/go-tabwrap v0.1.4
+	github.com/apstndb/go-tabwrap v0.2.0
 	github.com/apstndb/gsqlutils v0.0.0-20260813143423-9e5dff7c7357
 	github.com/apstndb/memebridge v0.8.0
 	github.com/apstndb/protoyaml v0.2.0
