@@ -4,10 +4,10 @@ go 1.26.12
 
 require (
 	cloud.google.com/go v0.123.0
-	cloud.google.com/go/bigquery v1.86.5
-	cloud.google.com/go/longrunning v1.5.0
+	cloud.google.com/go/bigquery v1.87.0
+	cloud.google.com/go/longrunning v1.6.0
 	cloud.google.com/go/spanner v1.96.2
-	cloud.google.com/go/storage v1.71.1
+	cloud.google.com/go/storage v1.72.0
 	github.com/MakeNowJust/heredoc/v2 v2.0.1
 	github.com/alecthomas/kong v1.17.0
 	github.com/apstndb/adcplus v0.2.0
@@ -59,7 +59,7 @@ require (
 	golang.org/x/term v0.49.0
 	golang.org/x/time v0.16.0
 	google.golang.org/api v0.319.0
-	google.golang.org/genai v1.82.0
+	google.golang.org/genai v1.85.0
 	google.golang.org/grpc v1.86.0
 	google.golang.org/protobuf v1.36.12
 )
