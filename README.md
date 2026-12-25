@@ -2049,6 +2049,38 @@ notation is for inspection, not a standalone SQL expression. Both commands run
 locally. Expressions whose types cannot be determined locally appear as
 `UNKNOWN` in the list.
 
+For a finite scalar FLOAT64 parameter, `SHOW PARAM` prints enough digits to
+recover the exact bits, including the sign of zero. `CLI_FORMAT = 'JSONL'` does
+the same for finite FLOAT64 query results. TABLE, CSV and TSV round fractions
+to six decimals. To check a signed zero:
+
+```
+SET PARAM p = -0.0;
+SHOW PARAM p; -- Value: -0
+SET CLI_FORMAT = 'JSONL';
+SELECT @p AS v, IEEE_DIVIDE(1, @p) AS reciprocal;
+```
+
+`SHOW PARAM` runs locally and reports the value to be sent. The query reports
+what the server returned. `SET PARAM p = -0` binds INT64 `0`, because INT64 has
+no negative zero. NaN is a single value on the wire, so its payload bits are
+not available.
+
+Some JSON readers turn `-0` into an integer and drop its sign. This example
+keeps each number as text until it converts it, then prints the IEEE 754 bits.
+Every selected column must be a non-NULL FLOAT64:
+
+```
+$ spanner-mycli -p myproject -i myinstance -d mydb --format=jsonl --param='p=-0.0' \
+    -e 'SELECT @p AS v, IEEE_DIVIDE(1, @p) AS reciprocal' | python3 -c '
+import json, struct, sys
+for line in sys.stdin:
+    for name, value in json.loads(line, parse_int=str, parse_float=str).items():
+        print(name, struct.pack(">d", float(value)).hex())'
+v 8000000000000000
+reciprocal fff0000000000000
+```
+
 You can use value query parameters in any statement.
 ```
 > SELECT * FROM Singers WHERE STRUCT(FirstName, LastName) IN UNNEST(@array_value);
