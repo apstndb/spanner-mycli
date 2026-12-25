@@ -670,3 +670,48 @@ func TestDumpFloat32NegativeZeroReplay(t *testing.T) {
 		})
 	}
 }
+
+// A data DUMP right after BEGIN must not consume the pending transaction.
+// Otherwise the following DML autocommits and ROLLBACK cannot undo it.
+func TestDumpPreservesPendingTransaction(t *testing.T) {
+	t.Parallel()
+	skipIfShortIntegration(t)
+
+	for _, dump := range []string{"DUMP TABLES T", "DUMP DATABASE"} {
+		for _, streaming := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/streaming=%t", dump, streaming), func(t *testing.T) {
+				t.Parallel()
+				_, session := initializeWithRandomDB(t,
+					[]string{"CREATE TABLE T (id INT64, v INT64) PRIMARY KEY (id)"},
+					[]string{"INSERT INTO T (id, v) VALUES (1, 0)"},
+				)
+				buildAndExecute(t, t.Context(), session, "BEGIN")
+				if streaming {
+					if _, _, err := executeSQLExportForTest(t, t.Context(), session, dump); err != nil {
+						t.Fatal(err)
+					}
+				} else {
+					buildAndExecute(t, t.Context(), session, dump)
+				}
+				if !session.txn.InPendingTransaction() {
+					t.Fatalf("%s consumed the pending transaction", dump)
+				}
+
+				buildAndExecute(t, t.Context(), session, "UPDATE T SET v = 99 WHERE id = 1")
+				buildAndExecute(t, t.Context(), session, "ROLLBACK")
+
+				row, err := session.client.Single().ReadRow(t.Context(), "T", spanner.Key{int64(1)}, []string{"v"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				var v int64
+				if err := row.Columns(&v); err != nil {
+					t.Fatal(err)
+				}
+				if v != 0 {
+					t.Errorf("v = %d after ROLLBACK, want 0", v)
+				}
+			})
+		}
+	}
+}
