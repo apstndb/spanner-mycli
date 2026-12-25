@@ -177,6 +177,19 @@ type MarksDetachedCompatible struct{}
 
 func (MarksDetachedCompatible) isDetachedCompatible() {}
 
+// MarksEmbeddedSQL marks an embedding statement as one whose single payload may
+// itself contain multiple SQL statements (for example, a BIGQUERY script). MCP
+// execute_statement keeps such a request as one statement instead of rejecting
+// it as multiple CLI statements.
+type MarksEmbeddedSQL struct{}
+
+func (MarksEmbeddedSQL) acceptsEmbeddedSQL() {}
+
+// embeddedSQLStatement is implemented by statements embedding MarksEmbeddedSQL.
+type embeddedSQLStatement interface {
+	acceptsEmbeddedSQL()
+}
+
 // MutationClassifier marks an embedding statement as a
 // ConditionallyMutatingStatement whose mutation-ness is decided at runtime by
 // Classify (e.g. CQL/BIGQUERY inspecting the statement's leading keyword).
