@@ -97,11 +97,13 @@ func Feature() mycli.Feature {
 // BigQueryStatement executes a single BigQuery SQL statement. It embeds
 // mycli.MutationClassifier (Classify wired in the constructor to the fail-closed
 // complete-payload classifier over its own SQL) so the READONLY guard can reject
-// mutating BigQuery statements, and mycli.MarksDetachedCompatible so it runs in
-// detached session mode (admin-only, no Spanner database).
+// mutating BigQuery statements, mycli.MarksDetachedCompatible so it runs in
+// detached session mode (admin-only, no Spanner database), and
+// mycli.MarksEmbeddedSQL so MCP execute_statement accepts BigQuery scripts.
 type BigQueryStatement struct {
 	mycli.MutationClassifier
 	mycli.MarksDetachedCompatible
+	mycli.MarksEmbeddedSQL
 	SQL string
 	cfg *config
 }
