@@ -252,8 +252,8 @@ github.com/googleapis/enterprise-certificate-proxy v0.3.26 h1:tUkykWT2z14BrEzpDR
 github.com/googleapis/enterprise-certificate-proxy v0.3.26/go.mod h1:aS/AqV2rt5SAjRYqyz5Jl6DumcsGb8jClwvux6Glpok=
 github.com/googleapis/gax-go/v2 v2.27.1 h1:inIJN95bs7elpT5vLMPVrH15REtfKuny3Wpdc7Q+7xA=
 github.com/googleapis/gax-go/v2 v2.27.1/go.mod h1:pOEcLAqFkNzvxW2TbbXzRoOc7BFAoDWj7n0QniBN/9o=
-github.com/googleapis/go-spanner-cassandra v0.7.6 h1:2qP1aVNOYXveQeNAMQ/BOSgHb9G8oQTRWmcQQR2/zps=
-github.com/googleapis/go-spanner-cassandra v0.7.6/go.mod h1:72GGC2+LPXkFSn6JaM7Xzt8H6WgHzeVZ/AfL3UqZdZw=
+github.com/googleapis/go-spanner-cassandra v0.7.8 h1:/Fm0rFu0yiUmpbtDGaDQjzMN0eKrRIw+F1KKAur8vo4=
+github.com/googleapis/go-spanner-cassandra v0.7.8/go.mod h1:cbanbkdyBvYctjmPqK1yB9YRAybhbOv+YJHoqf11bbU=
 github.com/gorilla/websocket v1.5.4-0.20240701034025-d67f41855da4 h1:PYKzliEgITjLJoJqbV90S0YRaG8LNAsICH6fp6MApC0=
 github.com/gorilla/websocket v1.5.4-0.20240701034025-d67f41855da4/go.mod h1:r4w70xmWCQKmi1ONH4KIaBptdivuRPyosB9RmPlGEwA=
 github.com/grpc-ecosystem/go-grpc-middleware/v2 v2.3.4 h1:9ZJYjPEJpcleIKcqysXOo14NLQYwu23fzmKRFpIjPjc=
