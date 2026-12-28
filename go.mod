@@ -39,7 +39,7 @@ require (
 	github.com/grpc-ecosystem/go-grpc-middleware/v2 v2.3.4
 	github.com/hymkor/go-multiline-ny v0.23.1
 	github.com/junegunn/fzf v0.76.0
-	github.com/k0kubun/pp/v3 v3.5.5
+	github.com/k0kubun/pp/v3 v3.5.6
 	github.com/kballard/go-shellquote v0.0.0-20180428030007-95032a82bc51
 	github.com/klauspost/compress v1.21.0
 	github.com/modelcontextprotocol/go-sdk v1.9.1
