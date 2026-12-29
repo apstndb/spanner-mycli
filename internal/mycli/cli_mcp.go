@@ -116,7 +116,8 @@ func parseEmbeddedSQLStatement(raw string) (inputStatement, Statement, error) {
 		// the whitespace expected by the CLI patterns without discarding
 		// the comment or altering the echoed request.
 		rest := whole[len(tok.Raw):]
-		if strings.HasPrefix(rest, "/*") || strings.HasPrefix(rest, "--") || strings.HasPrefix(rest, "#") {
+		if strings.HasPrefix(rest, "/*") || strings.HasPrefix(rest, "--") ||
+			strings.HasPrefix(rest, "#") || strings.HasPrefix(rest, "//") {
 			matchText = tok.Raw + " " + rest
 		}
 		for _, def := range activeStatementDefs {

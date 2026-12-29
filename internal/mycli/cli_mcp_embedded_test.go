@@ -30,6 +30,9 @@ func TestMCPEmbeddedPayload(t *testing.T) {
 		name, input, want string
 		mutates           bool
 	}{
+		// Keep leading CQL payload comments for the driver. The existing
+		// first-verb classifier conservatively blocks these in READONLY mode.
+		{"CQL adjacent line comment", "CQL// ctx\nSELECT * FROM t;", "// ctx\nSELECT * FROM t", true},
 		{"CQL adjacent comment", "CQL/* ctx */ SELECT '$$--$$' FROM t;", "/* ctx */ SELECT '$$--$$' FROM t", true},
 		{"BigQuery adjacent comment", "BIGQUERY/* ctx */ SELECT 1; SELECT 2;", "/* ctx */ SELECT 1; SELECT 2", false},
 		{"CQL literal", "CQL SELECT * FROM t WHERE a = 'a;b';", "SELECT * FROM t WHERE a = 'a;b'", false},
