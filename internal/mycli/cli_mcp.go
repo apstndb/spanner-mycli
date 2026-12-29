@@ -26,6 +26,8 @@ import (
 
 	"github.com/MakeNowJust/heredoc/v2"
 	"github.com/apstndb/go-tabwrap"
+	"github.com/apstndb/gsqlutils"
+	"github.com/cloudspannerecosystem/memefish/token"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/samber/lo"
 )
@@ -92,62 +94,71 @@ func mcpApplicationErrorResult(text string) *mcp.CallToolResult {
 	}
 }
 
-// parseEmbeddedSQLStatement parses the whole request as one statement and
-// reports whether that statement accepts an embedded SQL payload (for example,
-// a BIGQUERY script). Embedded payloads keep their original text, including
-// comments and internal semicolons, so the command's own parser and guards see
-// the exact payload.
-func parseEmbeddedSQLStatement(cli *Cli, raw string) (inputStatement, Statement, bool) {
-	whole := strings.TrimSuffix(strings.TrimSpace(raw), ";")
-	input := inputStatement{statement: whole, statementWithoutComments: whole}
-	stmt, err := cli.parseStatement(&input)
-	if err != nil {
-		return inputStatement{}, nil, false
+// parseEmbeddedSQLStatement reads only the outer command token. Lexing the
+// whole request as GoogleSQL first can alter CQL strings or split scripts.
+// Feature commands have unique leading keywords in the registered table.
+func parseEmbeddedSQLStatement(raw string) (inputStatement, Statement, error) {
+	for tok, err := range gsqlutils.NewLexerSeq("", raw) {
+		if err != nil || tok.Kind == token.TokenEOF {
+			break
+		}
+		if tok.Kind == ";" {
+			continue
+		}
+		// Use the original byte offset so comments before the command do not
+		// interfere with its anchored pattern. Keep all comments inside it.
+		if tok.Kind != token.TokenIdent {
+			break
+		}
+		whole := strings.TrimSuffix(strings.TrimSpace(raw[tok.Pos:]), ";")
+		matchText := whole
+		// A comment also separates the keyword from its payload. Supply
+		// the whitespace expected by the CLI patterns without discarding
+		// the comment or altering the echoed request.
+		rest := whole[len(tok.Raw):]
+		if strings.HasPrefix(rest, "/*") || strings.HasPrefix(rest, "--") || strings.HasPrefix(rest, "#") {
+			matchText = tok.Raw + " " + rest
+		}
+		for _, def := range activeStatementDefs {
+			if def.HandleRawMCP == nil {
+				continue
+			}
+			if matches := def.Pattern.FindStringSubmatch(matchText); matches != nil {
+				stmt, err := def.HandleRawMCP(namedGroups(def.Pattern, matches))
+				return inputStatement{statement: whole}, stmt, err
+			}
+		}
+		break
 	}
-	if _, ok := stmt.(embeddedSQLStatement); !ok {
-		return inputStatement{}, nil, false
-	}
-	return input, stmt, true
+	return inputStatement{}, nil, errStatementNotMatched
 }
 
-// selectMCPStatement decomposes an MCP request with the ordinary CLI separator
-// and returns its sole executable statement. Comment-only and whitespace-only
-// fragments (for example, a trailing comment after a delimiter) are not
-// executable and are ignored. A request containing multiple executable CLI
-// statements is rejected unless the whole request parses as one statement that
-// explicitly carries an embedded SQL payload.
+// selectMCPStatement accepts one executable CLI statement per request. Only
+// registered embedded languages can supply their own statement boundaries.
 func selectMCPStatement(cli *Cli, raw string) (inputStatement, Statement, error) {
+	if input, stmt, err := parseEmbeddedSQLStatement(raw); !errors.Is(err, errStatementNotMatched) {
+		return input, stmt, err
+	}
 	fragments, err := separateInput(raw)
 	if err != nil {
 		return inputStatement{}, nil, err
 	}
-	var executable []inputStatement
+	var input inputStatement
+	count := 0
 	for _, fragment := range fragments {
-		if strings.TrimSpace(fragment.statementWithoutComments) == "" {
-			continue
+		if strings.TrimSpace(fragment.statementWithoutComments) != "" {
+			input = fragment
+			count++
 		}
-		executable = append(executable, fragment)
 	}
-	switch len(executable) {
+	switch count {
 	case 0:
 		return inputStatement{}, nil, errors.New("no executable statement found")
 	case 1:
-		input := executable[0]
 		stmt, err := cli.parseStatement(&input)
-		if err != nil {
-			return inputStatement{}, nil, err
-		}
-		if _, ok := stmt.(embeddedSQLStatement); ok {
-			if embeddedInput, embeddedStmt, ok := parseEmbeddedSQLStatement(cli, raw); ok {
-				return embeddedInput, embeddedStmt, nil
-			}
-		}
-		return input, stmt, nil
+		return input, stmt, err
 	default:
-		if embeddedInput, embeddedStmt, ok := parseEmbeddedSQLStatement(cli, raw); ok {
-			return embeddedInput, embeddedStmt, nil
-		}
-		return inputStatement{}, nil, fmt.Errorf("multiple statements are not supported by MCP execute_statement (got %d executable statements)", len(executable))
+		return inputStatement{}, nil, fmt.Errorf("multiple statements are not supported by MCP execute_statement (got %d executable statements)", count)
 	}
 }
 

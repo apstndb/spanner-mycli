@@ -57,6 +57,9 @@ type config struct {
 // shared between Feature values (#778 §4.4 session-isolation commitment).
 func Feature() mycli.Feature {
 	cfg := &config{}
+	build := func(groups map[string]string) (mycli.Statement, error) {
+		return newBigQueryStatement(groups["sql"], cfg), nil
+	}
 	return mycli.Feature{
 		Name: "BIGQUERY",
 		StatementDefs: []*mycli.StatementDef{
@@ -68,10 +71,9 @@ func Feature() mycli.Feature {
 						Note:   `READONLY sessions allow BIGQUERY scripts only when every statement is a query (SELECT, WITH, or FROM-pipe / parenthesized query). Mixed or unrecognized payloads are rejected locally before a BigQuery job is created.`,
 					},
 				},
-				Pattern: regexp.MustCompile(`(?is)^BIGQUERY\s+(?P<sql>\S.*)$`),
-				HandleGroups: func(groups map[string]string) (mycli.Statement, error) {
-					return newBigQueryStatement(groups["sql"], cfg), nil
-				},
+				Pattern:      regexp.MustCompile(`(?is)^BIGQUERY\s+(?P<sql>\S.*)$`),
+				HandleGroups: build,
+				HandleRawMCP: build, // The classifier inspects the entire BigQuery script.
 			},
 		},
 		Vars: []mycli.FeatureVar{
@@ -97,13 +99,11 @@ func Feature() mycli.Feature {
 // BigQueryStatement executes a single BigQuery SQL statement. It embeds
 // mycli.MutationClassifier (Classify wired in the constructor to the fail-closed
 // complete-payload classifier over its own SQL) so the READONLY guard can reject
-// mutating BigQuery statements, mycli.MarksDetachedCompatible so it runs in
-// detached session mode (admin-only, no Spanner database), and
-// mycli.MarksEmbeddedSQL so MCP execute_statement accepts BigQuery scripts.
+// mutating BigQuery statements, and mycli.MarksDetachedCompatible so it runs in
+// detached session mode (admin-only, no Spanner database).
 type BigQueryStatement struct {
 	mycli.MutationClassifier
 	mycli.MarksDetachedCompatible
-	mycli.MarksEmbeddedSQL
 	SQL string
 	cfg *config
 }
