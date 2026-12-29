@@ -174,6 +174,9 @@ type TransactionManager struct {
 	// idle expiry, still under tm.mu.
 	idleNotice      error
 	idleAfterExpire func(*transactionContext)
+	// txnTimeoutNotice is the one-shot subsequent-command error after a
+	// TRANSACTION_TIMEOUT expiry retired the logical owner (#1061).
+	txnTimeoutNotice error
 	// afterEntryRestore runs after ExecuteStatement drains detached SET LOCAL
 	// undo and before the statement-safe retirement barrier. Tests use it to
 	// expire an owner at that exact boundary. Production remains nil. The
@@ -441,7 +444,7 @@ func (tm *TransactionManager) leaveStatement() {
 		tm.statementDepth--
 	}
 	if tm.statementDepth == 0 && tm.expirePendingBlocksLocked() {
-		if !tm.retireIdleIfPendingLocked() {
+		if !tm.retireIdleIfPendingLocked() && !tm.retireTimedOutIfPendingLocked() {
 			tm.retireTransactionContextLocked()
 		}
 	} else if tm.statementDepth == 0 && tm.tc != nil {
@@ -462,7 +465,7 @@ func (tm *TransactionManager) syncExpiredOwnerRestore() {
 	}
 	tm.mu.Lock()
 	if tm.expirePendingBlocksLocked() {
-		if !tm.retireIdleIfPendingLocked() {
+		if !tm.retireIdleIfPendingLocked() && !tm.retireTimedOutIfPendingLocked() {
 			tm.retireTransactionContextLocked()
 		}
 	}
@@ -575,6 +578,7 @@ func (tm *TransactionManager) clearTransactionContext() {
 	_ = tm.withTransactionContextWithLock(func(tcPtr **transactionContext) error {
 		tm.retireTransactionContextLocked()
 		tm.idleNotice = nil
+		tm.txnTimeoutNotice = nil
 		return nil
 	})
 }

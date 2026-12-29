@@ -222,11 +222,13 @@ func (h *SessionHandler) ExecuteStatement(ctx context.Context, stmt Statement) (
 	case *UseStatement:
 		if h.txn != nil {
 			_ = h.txn.consumeIdleNotice(true)
+			_ = h.txn.consumeTransactionTimeoutNotice(s)
 		}
 		return h.handleUse(ctx, s)
 	case *UseDatabaseMetaCommand:
 		if h.txn != nil {
 			_ = h.txn.consumeIdleNotice(true)
+			_ = h.txn.consumeTransactionTimeoutNotice(s)
 		}
 		// Convert UseDatabaseMetaCommand to UseStatement and handle it
 		useStmt := &UseStatement{
@@ -237,6 +239,7 @@ func (h *SessionHandler) ExecuteStatement(ctx context.Context, stmt Statement) (
 	case *DetachStatement:
 		if h.txn != nil {
 			_ = h.txn.consumeIdleNotice(true)
+			_ = h.txn.consumeTransactionTimeoutNotice(s)
 		}
 		return h.handleDetach(ctx, s)
 	default:
@@ -924,6 +927,9 @@ func (s *Session) executeStatement(ctx context.Context, stmt Statement, out Oper
 		}
 		s.txn.syncExpiredOwnerRestore()
 		if err := s.txn.consumeIdleNotice(acksIdleNotice(stmt)); err != nil {
+			return nil, err
+		}
+		if err := s.txn.consumeTransactionTimeoutNotice(stmt); err != nil {
 			return nil, err
 		}
 	}
