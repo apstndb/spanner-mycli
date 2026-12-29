@@ -120,6 +120,15 @@ type clientSideStatementDef struct {
 	// Named groups are extracted from Pattern using namedGroups().
 	HandleGroups func(groups map[string]string) (Statement, error)
 
+	// HandleRawMCP opts an embedded language into matching Pattern before the
+	// GoogleSQL separator sees its payload. The handler owns its statement
+	// boundaries. Ordinary CLI dispatch continues to use HandleGroups.
+	HandleRawMCP func(groups map[string]string) (Statement, error)
+
+	// MCPCommentPrefixes can separate a raw command from its payload
+	// without whitespace. Line comment syntax differs between languages.
+	MCPCommentPrefixes []string
+
 	// Completion defines optional fuzzy argument completion for this statement.
 	// When non-nil, each entry's PrefixPattern is tried against partial input to detect argument completion.
 	Completion []fuzzyArgCompletion

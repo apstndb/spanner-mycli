@@ -65,6 +65,13 @@ func Feature() mycli.Feature {
 				HandleGroups: func(groups map[string]string) (mycli.Statement, error) {
 					return newCQLStatement(groups["cql"]), nil
 				},
+				MCPCommentPrefixes: []string{"/*", "--", "//"},
+				HandleRawMCP: func(groups map[string]string) (mycli.Statement, error) {
+					if err := validateMCPStatement(groups["cql"]); err != nil {
+						return nil, err
+					}
+					return newCQLStatement(groups["cql"]), nil
+				},
 			},
 		},
 	}
