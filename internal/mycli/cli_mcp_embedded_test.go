@@ -72,6 +72,16 @@ func TestMCPEmbeddedPayload(t *testing.T) {
 	}
 }
 
+func TestMCPEmbeddedCommentDialects(t *testing.T) {
+	mycli.UseStatementDefsForTest(t, mycli.MergedStatementDefs(all.All()...))
+	// Only CQL accepts a double slash as a line comment. Do not turn
+	// an invalid BigQuery command boundary into a BigQuery request.
+	stmt, _ := mycli.ParseMCPStatementForTest("BIGQUERY// ctx\nSELECT 1;")
+	if _, ok := stmt.(*bigquery.BigQueryStatement); ok {
+		t.Fatal("accepted // as a BigQuery command separator")
+	}
+}
+
 func TestMCPEmbeddedAdmission(t *testing.T) {
 	mycli.UseStatementDefsForTest(t, mycli.MergedStatementDefs(all.All()...))
 	for _, tc := range []struct{ input, want string }{

@@ -125,6 +125,10 @@ type clientSideStatementDef struct {
 	// boundaries. Ordinary CLI dispatch continues to use HandleGroups.
 	HandleRawMCP func(groups map[string]string) (Statement, error)
 
+	// MCPCommentPrefixes can separate a raw command from its payload
+	// without whitespace. Line comment syntax differs between languages.
+	MCPCommentPrefixes []string
+
 	// Completion defines optional fuzzy argument completion for this statement.
 	// When non-nil, each entry's PrefixPattern is tried against partial input to detect argument completion.
 	Completion []fuzzyArgCompletion

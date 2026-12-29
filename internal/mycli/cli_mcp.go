@@ -111,18 +111,19 @@ func parseEmbeddedSQLStatement(raw string) (inputStatement, Statement, error) {
 			break
 		}
 		whole := strings.TrimSuffix(strings.TrimSpace(raw[tok.Pos:]), ";")
-		matchText := whole
-		// A comment also separates the keyword from its payload. Supply
-		// the whitespace expected by the CLI patterns without discarding
-		// the comment or altering the echoed request.
 		rest := whole[len(tok.Raw):]
-		if strings.HasPrefix(rest, "/*") || strings.HasPrefix(rest, "--") ||
-			strings.HasPrefix(rest, "#") || strings.HasPrefix(rest, "//") {
-			matchText = tok.Raw + " " + rest
-		}
 		for _, def := range activeStatementDefs {
 			if def.HandleRawMCP == nil {
 				continue
+			}
+			// Supply the pattern's whitespace only for a comment in this
+			// language. Keep the original comment and echoed command intact.
+			matchText := whole
+			for _, prefix := range def.MCPCommentPrefixes {
+				if strings.HasPrefix(rest, prefix) {
+					matchText = tok.Raw + " " + rest
+					break
+				}
 			}
 			if matches := def.Pattern.FindStringSubmatch(matchText); matches != nil {
 				stmt, err := def.HandleRawMCP(namedGroups(def.Pattern, matches))

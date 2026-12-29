@@ -71,9 +71,10 @@ func Feature() mycli.Feature {
 						Note:   `READONLY sessions allow BIGQUERY scripts only when every statement is a query (SELECT, WITH, or FROM-pipe / parenthesized query). Mixed or unrecognized payloads are rejected locally before a BigQuery job is created.`,
 					},
 				},
-				Pattern:      regexp.MustCompile(`(?is)^BIGQUERY\s+(?P<sql>\S.*)$`),
-				HandleGroups: build,
-				HandleRawMCP: build, // The classifier inspects the entire BigQuery script.
+				Pattern:            regexp.MustCompile(`(?is)^BIGQUERY\s+(?P<sql>\S.*)$`),
+				HandleGroups:       build,
+				MCPCommentPrefixes: []string{"/*", "--", "#"},
+				HandleRawMCP:       build, // The classifier inspects the entire BigQuery script.
 			},
 		},
 		Vars: []mycli.FeatureVar{
