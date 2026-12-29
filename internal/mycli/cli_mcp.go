@@ -18,6 +18,7 @@ package mycli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -25,6 +26,8 @@ import (
 
 	"github.com/MakeNowJust/heredoc/v2"
 	"github.com/apstndb/go-tabwrap"
+	"github.com/apstndb/gsqlutils"
+	"github.com/cloudspannerecosystem/memefish/token"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/samber/lo"
 )
@@ -91,6 +94,76 @@ func mcpApplicationErrorResult(text string) *mcp.CallToolResult {
 	}
 }
 
+// parseEmbeddedSQLStatement reads only the outer command token. Lexing the
+// whole request as GoogleSQL first can alter CQL strings or split scripts.
+// Feature commands have unique leading keywords in the registered table.
+func parseEmbeddedSQLStatement(raw string) (inputStatement, Statement, error) {
+	for tok, err := range gsqlutils.NewLexerSeq("", raw) {
+		if err != nil || tok.Kind == token.TokenEOF {
+			break
+		}
+		if tok.Kind == ";" {
+			continue
+		}
+		// Use the original byte offset so comments before the command do not
+		// interfere with its anchored pattern. Keep all comments inside it.
+		if tok.Kind != token.TokenIdent {
+			break
+		}
+		whole := strings.TrimSuffix(strings.TrimSpace(raw[tok.Pos:]), ";")
+		rest := whole[len(tok.Raw):]
+		for _, def := range activeStatementDefs {
+			if def.HandleRawMCP == nil {
+				continue
+			}
+			// Supply the pattern's whitespace only for a comment in this
+			// language. Keep the original comment and echoed command intact.
+			matchText := whole
+			for _, prefix := range def.MCPCommentPrefixes {
+				if strings.HasPrefix(rest, prefix) {
+					matchText = tok.Raw + " " + rest
+					break
+				}
+			}
+			if matches := def.Pattern.FindStringSubmatch(matchText); matches != nil {
+				stmt, err := def.HandleRawMCP(namedGroups(def.Pattern, matches))
+				return inputStatement{statement: whole}, stmt, err
+			}
+		}
+		break
+	}
+	return inputStatement{}, nil, errStatementNotMatched
+}
+
+// selectMCPStatement accepts one executable CLI statement per request. Only
+// registered embedded languages can supply their own statement boundaries.
+func selectMCPStatement(cli *Cli, raw string) (inputStatement, Statement, error) {
+	if input, stmt, err := parseEmbeddedSQLStatement(raw); !errors.Is(err, errStatementNotMatched) {
+		return input, stmt, err
+	}
+	fragments, err := separateInput(raw)
+	if err != nil {
+		return inputStatement{}, nil, err
+	}
+	var input inputStatement
+	count := 0
+	for _, fragment := range fragments {
+		if strings.TrimSpace(fragment.statementWithoutComments) != "" {
+			input = fragment
+			count++
+		}
+	}
+	switch count {
+	case 0:
+		return inputStatement{}, nil, errors.New("no executable statement found")
+	case 1:
+		stmt, err := cli.parseStatement(&input)
+		return input, stmt, err
+	default:
+		return inputStatement{}, nil, fmt.Errorf("multiple statements are not supported by MCP execute_statement (got %d executable statements)", count)
+	}
+}
+
 // executeStatementHandler handles the execute_statement tool
 func executeStatementHandler(cli *Cli) func(context.Context, *mcp.CallToolRequest, ExecuteStatementArgs) (*mcp.CallToolResult, any, error) {
 	// Serialize parsing and execution, including local session mutations, while
@@ -119,14 +192,13 @@ func executeStatementHandler(cli *Cli) func(context.Context, *mcp.CallToolReques
 			"statement", params.Statement,
 			"timestamp", start)
 
-		// Parse the statement
-		statement := strings.TrimSuffix(strings.TrimSpace(params.Statement), ";")
-		// Interactive meta-command spelling stays distinct from the returned
-		// Statement type: \? reuses HelpTopicStatement so it can render normally.
-		if IsMetaCommand(strings.TrimSpace(statement)) {
+		// Parse the statement. Meta commands are checked before decomposition
+		// because backslashes are not valid GoogleSQL lexical structure. \? reuses
+		// HelpTopicStatement so it can render normally.
+		if IsMetaCommand(strings.TrimSpace(params.Statement)) {
 			return mcpApplicationErrorResult("ERROR: meta commands are not supported by MCP execute_statement"), nil, nil
 		}
-		stmt, err := cli.parseStatement(&inputStatement{statement: statement, statementWithoutComments: statement, delim: ";"})
+		input, stmt, err := selectMCPStatement(cli, params.Statement)
 		if err != nil {
 			slog.Debug("MCP request failed during parsing",
 				"error", err.Error(),
@@ -146,7 +218,7 @@ func executeStatementHandler(cli *Cli) func(context.Context, *mcp.CallToolReques
 		output := newMCPOutputCapture(mcpMaxOutputBytes)
 
 		// Execute the statement with the capped capture as the output
-		_, err = cli.executeStatement(ctx, stmt, false, interactiveEchoText(statement), output)
+		_, err = cli.executeStatement(ctx, stmt, false, interactiveEchoText(input.statement), output)
 		if err != nil {
 			slog.Debug("MCP execution failed",
 				"error", err.Error(),

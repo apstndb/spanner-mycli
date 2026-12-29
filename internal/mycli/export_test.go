@@ -123,3 +123,10 @@ func SetupMCPClientServerForTest(t *testing.T, ctx context.Context, session *Ses
 	t.Helper()
 	return setupMCPClientServer(t, ctx, session)
 }
+
+// ParseMCPStatementForTest lets feature tests inspect the exact payload before
+// execution without opening a connection to an external service.
+func ParseMCPStatementForTest(raw string) (Statement, error) {
+	_, stmt, err := selectMCPStatement(&Cli{SystemVariables: &systemVariables{}}, raw)
+	return stmt, err
+}
