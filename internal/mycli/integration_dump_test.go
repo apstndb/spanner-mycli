@@ -686,12 +686,17 @@ func TestDumpPreservesPendingTransaction(t *testing.T) {
 					[]string{"INSERT INTO T (id, v) VALUES (1, 0)"},
 				)
 				buildAndExecute(t, t.Context(), session, "BEGIN")
+				var output string
 				if streaming {
-					if _, _, err := executeSQLExportForTest(t, t.Context(), session, dump); err != nil {
+					var err error
+					if _, output, err = executeSQLExportForTest(t, t.Context(), session, dump); err != nil {
 						t.Fatal(err)
 					}
 				} else {
-					buildAndExecute(t, t.Context(), session, dump)
+					output = dumpRenderedOutputForTest(t, buildAndExecute(t, t.Context(), session, dump))
+				}
+				if !strings.Contains(output, "VALUES (1, 0)") {
+					t.Errorf("%s output lacks the exported row:\n%s", dump, output)
 				}
 				if !session.txn.InPendingTransaction() {
 					t.Fatalf("%s consumed the pending transaction", dump)

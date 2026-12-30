@@ -83,7 +83,7 @@ func dumpStreamingSQL(t *testing.T, session *Session, stmt Statement) string {
 func catalogInterleaveParent(t *testing.T, session *Session, selected []tableID, child tableID) *tableID {
 	t.Helper()
 	dr := NewDependencyResolver()
-	err := session.txn.withReadOnlyTransactionOrStart(t.Context(), func(txn *spanner.ReadOnlyTransaction) error {
+	err := session.txn.withReadOnlyTransactionOrStart(func(txn *spanner.ReadOnlyTransaction) error {
 		return dr.BuildDependencyGraphWithTxn(t.Context(), txn, nil)
 	})
 	if err != nil {
@@ -363,7 +363,7 @@ func TestDumpCatalogCrossSchemaFKAndView(t *testing.T) {
 	}
 	_, session := initializeWithRandomDB(t, ddls, dmls)
 
-	err := session.txn.withReadOnlyTransactionOrStart(t.Context(), func(txn *spanner.ReadOnlyTransaction) error {
+	err := session.txn.withReadOnlyTransactionOrStart(func(txn *spanner.ReadOnlyTransaction) error {
 		dr := NewDependencyResolver()
 		if err := dr.BuildDependencyGraphWithTxn(t.Context(), txn, nil); err != nil {
 			return err
@@ -417,7 +417,7 @@ func TestDumpPlanSkipsNoWritableColumns(t *testing.T) {
 	_, session := initializeWithRandomDB(t, nil, nil)
 	plan := &dumpPlan{Data: []dumpDataPlan{{Table: dumpTablePlan{ID: tid("Ghost"), Columns: nil}}}}
 	var result *Result
-	err := session.txn.withReadOnlyTransactionOrStart(t.Context(), func(txn *spanner.ReadOnlyTransaction) error {
+	err := session.txn.withReadOnlyTransactionOrStart(func(txn *spanner.ReadOnlyTransaction) error {
 		var err error
 		result, err = executeDumpBufferedWithTxn(t.Context(), session, dumpModeTables, plan, txn, nil, OperationOutput{})
 		return err

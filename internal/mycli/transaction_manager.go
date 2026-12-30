@@ -345,15 +345,15 @@ func (tm *TransactionManager) withReadOnlyTransaction(fn func(*spanner.ReadOnlyT
 
 // withReadOnlyTransactionOrStart executes fn with a read-only transaction.
 // If already in a read-only transaction, uses it.
-// If not in any transaction, starts a new read-only transaction and closes it after fn completes.
-// If a transaction is pending (BEGIN without a mode yet), runs fn on a separate temporary read-only
-// transaction, so the pending transaction stays open for the statements that follow.
+// If not in any transaction, or if a transaction is pending (BEGIN without a mode yet), runs fn on a
+// temporary read-only transaction that is never installed as the session's transaction. A pending
+// transaction therefore stays open for the statements that follow. READ_ONLY_STALENESS still applies.
 // If in a read-write transaction, returns an error as INFORMATION_SCHEMA queries cannot be used there.
 //
 // IMPORTANT: The callback fn must NOT call methods that try to acquire the transaction mutex
 // (e.g., RunQueryWithStats). Only use methods designed for transaction contexts
 // or direct transaction operations (like txn.Query).
-func (tm *TransactionManager) withReadOnlyTransactionOrStart(ctx context.Context, fn func(*spanner.ReadOnlyTransaction) error) error {
+func (tm *TransactionManager) withReadOnlyTransactionOrStart(fn func(*spanner.ReadOnlyTransaction) error) error {
 	// First try to use existing RO transaction
 	err := tm.withReadOnlyTransaction(fn)
 	if err != ErrNotInReadOnlyTransaction {
@@ -361,34 +361,20 @@ func (tm *TransactionManager) withReadOnlyTransactionOrStart(ctx context.Context
 		return err
 	}
 
-	// BeginReadOnlyTransaction would convert the pending owner, and closing it
-	// afterwards would silently end the user's transaction.
-	if tm.InPendingTransaction() {
-		return tm.withTemporaryReadOnlyTransaction(fn)
-	}
-
-	// Not in RO transaction, start one
-	_, err = tm.BeginReadOnlyTransaction(ctx, timestampBoundUnspecified, 0, time.Time{}, sppb.RequestOptions_PRIORITY_UNSPECIFIED)
-	if err != nil {
-		return fmt.Errorf("failed to begin read-only transaction: %w", err)
-	}
-	defer func() {
-		_ = tm.CloseReadOnlyTransaction()
-	}()
-
-	// Now execute within the transaction we created
-	return tm.withReadOnlyTransaction(fn)
-}
-
-// withTemporaryReadOnlyTransaction executes fn with a read-only transaction that is never
-// installed as the session's transaction. READ_ONLY_STALENESS still applies.
-func (tm *TransactionManager) withTemporaryReadOnlyTransaction(fn func(*spanner.ReadOnlyTransaction) error) error {
-	if err := tm.ValidateDatabaseOperation(); err != nil {
-		return err
-	}
-	txn := tm.client.ReadOnlyTransaction().WithTimestampBound(tm.resolveTimestampBound(timestampBoundUnspecified, 0, time.Time{}))
-	defer txn.Close()
-	return fn(txn)
+	// The state check and fn share one critical section, so a concurrent BEGIN or
+	// SetClient cannot change the transaction or client in between.
+	return tm.withOwnerInstallAfterRestore(func() error {
+		if tm.tc != nil && tm.tc.attrs.mode != transactionModePending {
+			return fmt.Errorf("failed to begin read-only transaction: %s transaction is already running", tm.tc.attrs.mode)
+		}
+		if err := tm.ValidateDatabaseOperation(); err != nil {
+			return fmt.Errorf("failed to begin read-only transaction: %w", err)
+		}
+		tb := tm.resolveTimestampBound(timestampBoundUnspecified, 0, time.Time{})
+		txn := tm.client.ReadOnlyTransaction().WithTimestampBound(tb)
+		defer txn.Close()
+		return fn(txn)
+	})
 }
 
 // pushLocalVarUndo appends a SET LOCAL undo entry for the current transaction.
