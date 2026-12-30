@@ -101,7 +101,7 @@ func executeDump(ctx context.Context, session *Session, mode dumpMode, specificT
 
 	dro := cloneDirectedRead(session.systemVariables.Query.DirectedRead)
 	var result *Result
-	err := session.txn.withReadOnlyTransactionOrStart(ctx, func(txn *spanner.ReadOnlyTransaction) error {
+	err := session.txn.withReadOnlyTransactionOrStart(func(txn *spanner.ReadOnlyTransaction) error {
 		selected := specificTables
 		if selector != nil {
 			ids, err := resolveDumpTableSelector(ctx, txn, selector, dro)
