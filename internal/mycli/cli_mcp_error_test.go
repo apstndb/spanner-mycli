@@ -102,3 +102,29 @@ func TestMCPExecuteStatementIsError(t *testing.T) {
 		}
 	})
 }
+
+func TestRunMCPDetached(t *testing.T) {
+	t.Parallel()
+	cli, _ := newMCPHandlerTestCLI(t)
+	clientTransport, serverTransport := mcp.NewInMemoryTransports()
+	done := make(chan error, 1)
+	go func() { done <- cli.runMCP(t.Context(), serverTransport) }()
+
+	client, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(t.Context(), clientTransport, nil)
+	if err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	result, err := client.CallTool(t.Context(), &mcp.CallToolParams{
+		Name:      "execute_statement",
+		Arguments: ExecuteStatementArgs{Statement: "SHOW VARIABLE CLI_VERSION"},
+	})
+	if err != nil || result.IsError {
+		t.Errorf("CallTool: result=%v error=%v", result, err)
+	}
+	if err := client.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Errorf("runMCP: %v", err)
+	}
+}

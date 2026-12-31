@@ -285,18 +285,24 @@ Use "HELP" command to see all available statements and their syntax.`)
 
 // RunMCP runs the MCP server
 func (c *Cli) RunMCP(ctx context.Context) error {
-	exists, err := c.SessionHandler.DatabaseExists(ctx)
-	if err != nil {
-		return err
-	}
+	return c.runMCP(ctx, &mcp.StdioTransport{})
+}
 
-	if !exists {
-		return NewExitCodeError(c.ExitOnError(fmt.Errorf("unknown database %q", c.SystemVariables.Connection.Database)))
+func (c *Cli) runMCP(ctx context.Context, transport mcp.Transport) error {
+	// Detached mode has no database to check. A client can connect with USE.
+	if !c.SessionHandler.IsDetached() {
+		exists, err := c.SessionHandler.DatabaseExists(ctx)
+		if err != nil {
+			return err
+		}
+
+		if !exists {
+			return NewExitCodeError(c.ExitOnError(fmt.Errorf("unknown database %q", c.SystemVariables.Connection.Database)))
+		}
 	}
 
 	server := createMCPServer(c)
 
-	transport := &mcp.StdioTransport{}
 	session, err := server.Connect(ctx, transport, nil)
 	if err != nil {
 		return fmt.Errorf("failed to serve mcp: %w", err)
