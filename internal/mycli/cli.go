@@ -345,7 +345,14 @@ func (c *Cli) executeSourceFile(ctx context.Context, filePath string) error {
 // Each flag value is parsed on its own so adjacent flags cannot glue across a
 // trailing line comment. Failures abort startup. EXIT is rejected so an init
 // script cannot close the session before the main input or interactive loop.
+// In MCP mode the output goes to the error stream, because stdout carries only
+// protocol messages.
 func (c *Cli) executeStartupSQL(ctx context.Context, parts []string) error {
+	out := c.GetWriter()
+	if c.SystemVariables.Config.MCP {
+		out = c.GetErrStream()
+	}
+
 	var cmds []command
 	for _, sql := range parts {
 		parsed, err := buildCommands(sql, c.SystemVariables.Query.BuildStatementMode)
@@ -361,7 +368,7 @@ func (c *Cli) executeStartupSQL(ctx context.Context, parts []string) error {
 			c.PrintBatchError(errors.New("EXIT is not allowed in --init-command"))
 			return NewExitCodeError(exitCodeError)
 		}
-		if _, err := c.executeStatement(ctx, cmd.stmt, false, "", c.GetWriter()); err != nil {
+		if _, err := c.executeStatement(ctx, cmd.stmt, false, "", out); err != nil {
 			c.PrintBatchError(err)
 			return NewExitCodeError(exitCodeError)
 		}
