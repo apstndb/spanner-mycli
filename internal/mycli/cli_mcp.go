@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"strings"
 	"time"
 
@@ -40,6 +41,19 @@ func mcpOutputPreview(text string) string {
 		text = text[:i]
 	}
 	return tabwrap.Truncate(text, 100, "...")
+}
+
+// secureContextRequestRe matches the raw request rather than the parsed
+// statement, so malformed and commented Secure Context statements match too.
+var secureContextRequestRe = regexp.MustCompile(`(?is)\bSECURE\b.*\bCONTEXT\b`)
+
+// mcpLogText returns text for the debug log. Requests that mention Secure
+// Context can carry its values in the statement, output, or error.
+func mcpLogText(statement, text string) string {
+	if secureContextRequestRe.MatchString(statement) {
+		return "(omitted: Secure Context)"
+	}
+	return text
 }
 
 // ExecuteStatementArgs represents the arguments for the execute_statement tool
@@ -189,7 +203,7 @@ func executeStatementHandler(cli *Cli) func(context.Context, *mcp.CallToolReques
 		slog.Debug("MCP request received",
 			"method", "tools/call",
 			"tool", "execute_statement",
-			"statement", params.Statement,
+			"statement", mcpLogText(params.Statement, params.Statement),
 			"timestamp", start)
 
 		// Parse the statement. Meta commands are checked before decomposition
@@ -201,7 +215,7 @@ func executeStatementHandler(cli *Cli) func(context.Context, *mcp.CallToolReques
 		input, stmt, err := selectMCPStatement(cli, params.Statement)
 		if err != nil {
 			slog.Debug("MCP request failed during parsing",
-				"error", err.Error(),
+				"error", mcpLogText(params.Statement, err.Error()),
 				"duration", time.Since(start))
 			// Per MCP spec, return execution errors as tool output, not protocol errors.
 			return mcpApplicationErrorResult(fmt.Sprintf("ERROR: %v", err)), nil, nil
@@ -221,7 +235,7 @@ func executeStatementHandler(cli *Cli) func(context.Context, *mcp.CallToolReques
 		_, err = cli.executeStatement(ctx, stmt, false, interactiveEchoText(input.statement), output)
 		if err != nil {
 			slog.Debug("MCP execution failed",
-				"error", err.Error(),
+				"error", mcpLogText(params.Statement, err.Error()),
 				"duration", time.Since(start))
 			// Per MCP spec, return execution errors as tool output, not protocol errors.
 			return mcpApplicationErrorResult(fmt.Sprintf("ERROR: %v", err)), nil, nil
@@ -238,7 +252,7 @@ func executeStatementHandler(cli *Cli) func(context.Context, *mcp.CallToolReques
 		slog.Debug("MCP response sent",
 			"output_length", len(text),
 			"duration", time.Since(start),
-			"output_preview", mcpOutputPreview(text))
+			"output_preview", mcpLogText(params.Statement, mcpOutputPreview(text)))
 
 		return result, nil, nil
 	}
