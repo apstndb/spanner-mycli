@@ -2,6 +2,7 @@ package mycli
 
 import (
 	"context"
+	"io"
 	"testing"
 )
 
@@ -367,4 +368,19 @@ func TestAdminSessionStatementExecution(t *testing.T) {
 			t.Error("SHOW PARAMS returned nil result")
 		}
 	})
+}
+
+func TestDetachedMetaCommands(t *testing.T) {
+	t.Parallel()
+	session := newDetachedTestSession(io.Discard)
+	t.Cleanup(session.Close)
+	for _, input := range []string{`\! echo hi`, `\R p>`, `\T out.txt`, `\t`, `\o out.txt`, `\O`, `\u db`} {
+		stmt, err := ParseMetaCommand(input)
+		if err != nil {
+			t.Fatalf("ParseMetaCommand(%q): %v", input, err)
+		}
+		if err := session.ValidateStatementExecution(stmt); err != nil {
+			t.Errorf("%s in detached mode: %v", input, err)
+		}
+	}
 }

@@ -31,6 +31,9 @@ var _ MetaCommandStatement = (*ShellMetaCommand)(nil)
 // isMetaCommand marks this as a meta command
 func (s *ShellMetaCommand) isMetaCommand() {}
 
+// isDetachedCompatible allows this command to run in detached mode
+func (s *ShellMetaCommand) isDetachedCompatible() {}
+
 // Execute runs the shell command
 func (s *ShellMetaCommand) Execute(ctx context.Context, session *Session, out OperationOutput) (*Result, error) {
 	// Check if system commands are disabled
@@ -213,6 +216,9 @@ var _ MetaCommandStatement = (*PromptMetaCommand)(nil)
 // isMetaCommand marks this as a meta command
 func (p *PromptMetaCommand) isMetaCommand() {}
 
+// isDetachedCompatible allows this command to run in detached mode
+func (p *PromptMetaCommand) isDetachedCompatible() {}
+
 // Execute updates the CLI_PROMPT system variable
 func (p *PromptMetaCommand) Execute(ctx context.Context, session *Session, out OperationOutput) (*Result, error) {
 	// Add a trailing space to the prompt for better UX (separation between prompt and input)
@@ -272,6 +278,9 @@ var _ MetaCommandStatement = (*TeeOutputMetaCommand)(nil)
 // isMetaCommand marks this as a meta command
 func (t *TeeOutputMetaCommand) isMetaCommand() {}
 
+// isDetachedCompatible allows this command to run in detached mode
+func (t *TeeOutputMetaCommand) isDetachedCompatible() {}
+
 // Execute enables tee output to the specified file (both screen and file)
 func (t *TeeOutputMetaCommand) Execute(ctx context.Context, session *Session, out OperationOutput) (*Result, error) {
 	// Validate that we have system variables and stream manager available
@@ -295,6 +304,9 @@ var _ MetaCommandStatement = (*OutputRedirectMetaCommand)(nil)
 
 // isMetaCommand marks this as a meta command
 func (o *OutputRedirectMetaCommand) isMetaCommand() {}
+
+// isDetachedCompatible allows this command to run in detached mode
+func (o *OutputRedirectMetaCommand) isDetachedCompatible() {}
 
 // Execute enables output redirect to the specified file (file only)
 func (o *OutputRedirectMetaCommand) Execute(ctx context.Context, session *Session, out OperationOutput) (*Result, error) {
@@ -326,11 +338,17 @@ var _ MetaCommandStatement = (*DisableTeeMetaCommand)(nil)
 // isMetaCommand marks this as a meta command
 func (d *DisableTeeMetaCommand) isMetaCommand() {}
 
+// isDetachedCompatible allows this command to run in detached mode
+func (d *DisableTeeMetaCommand) isDetachedCompatible() {}
+
 // Ensure DisableOutputRedirectMetaCommand implements MetaCommandStatement
 var _ MetaCommandStatement = (*DisableOutputRedirectMetaCommand)(nil)
 
 // isMetaCommand marks this as a meta command
 func (d *DisableOutputRedirectMetaCommand) isMetaCommand() {}
+
+// isDetachedCompatible allows this command to run in detached mode
+func (d *DisableOutputRedirectMetaCommand) isDetachedCompatible() {}
 
 // disableOutput is a helper function to disable output (shared by \t and \o commands)
 func disableOutput(session *Session) (*Result, error) {
