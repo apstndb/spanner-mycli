@@ -122,11 +122,11 @@ func cloneDMLStatement(stmt spanner.Statement) spanner.Statement {
 }
 
 // snapshotPDMLOptions returns the request options PDML can actually send. It
-// serves both explicit PDML and the mutation-limit fallback. It does not
-// consume STATEMENT_TAG. LastStatement is implicit-transaction-only and must not leak into
-// partitioned DML. Transaction tags are constructor/Begin options, not
-// QueryOptions; executePartitionedUpdate does not attach them. Directed
-// read, DataBoost, and query mode are not applied to PDML.
+// serves both explicit PDML and the mutation-limit fallback, and does not
+// consume STATEMENT_TAG. LastStatement is implicit-transaction-only and must
+// not leak into partitioned DML. Transaction tags are constructor/Begin
+// options, not QueryOptions; executePartitionedUpdate does not attach them.
+// Directed read, DataBoost, and query mode are not applied to PDML.
 func snapshotPDMLOptions(session *Session) spanner.QueryOptions {
 	sv := session.systemVariables
 	opts := spanner.QueryOptions{
