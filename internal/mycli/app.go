@@ -409,14 +409,15 @@ func runWithOutput(ctx context.Context, opts *spannerOptions, stdout io.Writer, 
 		return fmt.Errorf("failed to connect to Spanner: %w", err)
 	}
 
-	if opts.MCP {
-		return cli.RunMCP(ctx)
-	}
-
 	// Startup statements run after connect and before batch/interactive input
-	// (#353). A failure aborts with a non-zero exit, same as batch mode.
+	// or the MCP server (#353). A failure aborts with a non-zero exit, same as
+	// batch mode.
 	if err := cli.executeStartupSQL(ctx, collectStartupSQL(opts)); err != nil {
 		return err
+	}
+
+	if opts.MCP {
+		return cli.RunMCP(ctx)
 	}
 
 	input, interactive, err := determineInputAndMode(ctx, opts, os.Stdin)
