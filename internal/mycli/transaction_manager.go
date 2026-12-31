@@ -1248,14 +1248,7 @@ func (tm *TransactionManager) runQueryWithStatsOnTransaction(ctx context.Context
 // This is a helper function to be used within transaction closures to avoid direct tc access
 // NOTE: This method is called from within transaction callbacks where mu is already held.
 func (tm *TransactionManager) runAnalyzeQueryOnTransaction(ctx context.Context, tx transaction, stmt spanner.Statement) (*sppb.QueryPlan, *sppb.ResultSetMetadata, error) {
-	mode := sppb.ExecuteSqlRequest_PLAN
-	opts := spanner.QueryOptions{
-		Mode:     &mode,
-		Priority: tm.currentPriorityLocked(),
-	}
-	if opts.Options == nil {
-		opts.Options = &sppb.ExecuteSqlRequest_QueryOptions{}
-	}
+	opts := tm.freezeQueryOptionsLocked(sppb.ExecuteSqlRequest_PLAN.Enum())
 	ctx, cancelDeadline := tm.armAndBindDeadlineLocked(ctx)
 	defer cancelDeadline()
 	iter := tx.QueryWithOptions(ctx, stmt, opts)
@@ -1913,13 +1906,16 @@ func (tm *TransactionManager) RunPartitionQuery(ctx context.Context, stmt spanne
 		return nil, nil, err
 	}
 
-	partitions, err := batchROTx.PartitionQueryWithOptions(ctx, stmt, spanner.PartitionOptions{
-		MaxPartitions: tm.sysVars.Query.MaxPartitions,
-	}, spanner.QueryOptions{
+	opts := spanner.QueryOptions{
 		DataBoostEnabled:    tm.sysVars.Query.DataBoostEnabled,
 		Priority:            tm.sysVars.Query.RPCPriority,
 		DirectedReadOptions: tm.sysVars.Query.DirectedRead,
-	})
+	}
+	// Each returned partition carries these options to its ExecuteSql request.
+	tm.prepareQueryOptions(&opts)
+	partitions, err := batchROTx.PartitionQueryWithOptions(ctx, stmt, spanner.PartitionOptions{
+		MaxPartitions: tm.sysVars.Query.MaxPartitions,
+	}, opts)
 	if err != nil {
 		batchROTx.Cleanup(ctx)
 		batchROTx.Close()

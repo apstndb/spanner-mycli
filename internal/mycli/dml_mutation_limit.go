@@ -101,7 +101,7 @@ func captureMutationLimitFallback(session *Session, sql string) *mutationLimitFa
 	}
 	return &mutationLimitFallbackAttempt{
 		stmt: cloneDMLStatement(stmt),
-		opts: snapshotPDMLFallbackOptions(session),
+		opts: snapshotPDMLOptions(session),
 	}
 }
 
@@ -121,13 +121,13 @@ func cloneDMLStatement(stmt spanner.Statement) spanner.Statement {
 	return out
 }
 
-// snapshotPDMLFallbackOptions freezes the request options PDML can actually
-// send. LastStatement is implicit-transaction-only and must not leak into
+// snapshotPDMLOptions returns the request options PDML can actually send. It
+// serves both explicit PDML and the mutation-limit fallback. It does not
+// consume STATEMENT_TAG. LastStatement is implicit-transaction-only and must not leak into
 // partitioned DML. Transaction tags are constructor/Begin options, not
 // QueryOptions; executePartitionedUpdate does not attach them. Directed
-// read, DataBoost, and query mode are not applied to this PDML helper
-// (the existing PARTITIONED_NON_ATOMIC path also passes empty QueryOptions).
-func snapshotPDMLFallbackOptions(session *Session) spanner.QueryOptions {
+// read, DataBoost, and query mode are not applied to PDML.
+func snapshotPDMLOptions(session *Session) spanner.QueryOptions {
 	sv := session.systemVariables
 	opts := spanner.QueryOptions{
 		Priority:   sv.Query.RPCPriority,
