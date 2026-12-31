@@ -101,6 +101,41 @@ func TestRunWithOutputPreservesStartupErrorAfterStuckExport(t *testing.T) {
 	}
 }
 
+// --init-command must also run, and be able to abort startup, in MCP mode. Its
+// output must reach stderr because stdout carries only protocol messages.
+func TestRunWithOutputMCPRunsStartupSQL(t *testing.T) {
+	clearSpannerEmulatorHost(t)
+	host, port, stop := startFakeMetricsSpanner(t)
+	t.Cleanup(stop)
+
+	insecure := true
+	opts := &spannerOptions{
+		ProjectId:      "p",
+		InstanceId:     "i",
+		DatabaseId:     "d",
+		Host:           host,
+		Port:           port,
+		Insecure:       &insecure,
+		LogLevel:       "ERROR",
+		MCP:            true,
+		InitCommand:    "SET CLI_PROMPT = 'from-init'; SHOW VARIABLE CLI_PROMPT",
+		InitCommandAdd: []string{"EXIT"},
+	}
+
+	var stderr lockedBuffer
+	installMetricsRunTestHooks(t, &stderr)
+
+	err := runWithOutput(t.Context(), opts, io.Discard)
+	if GetExitCode(err) != exitCodeError {
+		t.Errorf("error = %v, want startup SQL failure exit", err)
+	}
+	for _, want := range []string{"from-init", "EXIT is not allowed in --init-command"} {
+		if !strings.Contains(stderr.String(), want) {
+			t.Errorf("stderr = %q, want %q", stderr.String(), want)
+		}
+	}
+}
+
 func TestRunWithOutputPreservesCancelAfterStuckExport(t *testing.T) {
 	for _, tc := range stuckExporterCases() {
 		t.Run(tc.name, func(t *testing.T) {
