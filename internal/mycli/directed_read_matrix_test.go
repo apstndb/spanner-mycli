@@ -429,6 +429,9 @@ func TestDirectedReadROVariantsGuardsAndOmits(t *testing.T) {
 
 	vars.Query.DataBoostEnabled = true
 	vars.Query.RPCPriority = sppb.RequestOptions_PRIORITY_HIGH
+	vars.Query.OptimizerVersion = "7"
+	vars.Query.OptimizerStatisticsPackage = "stats1"
+	vars.Transaction.RequestTag = "tag1"
 	parts, batch, err := session.txn.RunPartitionQuery(ctx, spanner.Statement{SQL: "SELECT 'observed'"})
 	if err != nil {
 		t.Fatal(err)
@@ -446,6 +449,17 @@ func TestDirectedReadROVariantsGuardsAndOmits(t *testing.T) {
 	if partReq.GetRequestOptions().GetPriority() != sppb.RequestOptions_PRIORITY_HIGH {
 		t.Fatalf("partition priority=%v", partReq.GetRequestOptions().GetPriority())
 	}
+	if got := partReq.GetRequestOptions().GetRequestTag(); got != "tag1" {
+		t.Errorf("partition request tag = %q, want tag1", got)
+	}
+	if got := partReq.GetQueryOptions(); got.GetOptimizerVersion() != "7" || got.GetOptimizerStatisticsPackage() != "stats1" {
+		t.Errorf("partition query options = %v, want optimizer version 7 and stats1", got)
+	}
+	if vars.Transaction.RequestTag != "" {
+		t.Errorf("STATEMENT_TAG = %q after partitioned query, want empty", vars.Transaction.RequestTag)
+	}
+	vars.Query.OptimizerVersion = ""
+	vars.Query.OptimizerStatisticsPackage = ""
 	batch.Close()
 
 	srv.takeRequests()
