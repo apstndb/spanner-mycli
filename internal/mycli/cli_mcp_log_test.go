@@ -25,15 +25,20 @@ import (
 
 // Not parallel: it replaces the process-wide default logger.
 func TestMCPDebugLogOmitsSecureContextValues(t *testing.T) {
-	const secret = "s3cr3t"
+	const (
+		secret  = "s3cr3t"
+		omitted = "(omitted: Secure Context)"
+	)
 	for _, tc := range []struct {
 		name, sql string
+		mode      enums.ParseMode
 		wantLog   string
 	}{
-		{name: "set", sql: "SET SECURE CONTEXT k = '" + secret + "'"},
-		{name: "set with comments", sql: "/* c */ SET SECURE /* c */ CONTEXT k = '" + secret + "'; -- c"},
-		{name: "malformed set", sql: "SET SECURE CONTEXT bad-key = '" + secret + "'"},
-		{name: "show", sql: "SHOW SECURE CONTEXT"},
+		{name: "set", sql: "SET SECURE CONTEXT k = '" + secret + "'", wantLog: omitted},
+		{name: "set with comments", sql: "/* c */ SET SECURE /* c */ CONTEXT k = '" + secret + "'; -- c", wantLog: omitted},
+		{name: "malformed set", sql: "SET SECURE CONTEXT bad-key = '" + secret + "'", wantLog: omitted},
+		{name: "malformed set with parser fallback", sql: "SET SECURE CONTEXT bad-key = '" + secret + "'", mode: enums.ParseModeFallback, wantLog: omitted},
+		{name: "show", sql: "SHOW SECURE CONTEXT", wantLog: omitted},
 		{name: "other statements stay logged", sql: "SHOW VARIABLE CLI_VERSION", wantLog: "SHOW VARIABLE CLI_VERSION"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -45,6 +50,7 @@ func TestMCPDebugLogOmitsSecureContextValues(t *testing.T) {
 			cli, session := newMCPHandlerTestCLI(t)
 			// JSONL puts the value on the first output line, which is previewed.
 			session.systemVariables.Display.CLIFormat = enums.DisplayModeJSONL
+			session.systemVariables.Query.BuildStatementMode = tc.mode
 			session.secureContext = map[string]*structpb.Value{"k": structpb.NewStringValue(secret)}
 
 			callMCPExecuteStatement(t, cli, tc.sql)
