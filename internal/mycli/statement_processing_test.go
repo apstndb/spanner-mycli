@@ -1813,6 +1813,27 @@ func TestIsCreateDDL(t *testing.T) {
 		want       bool
 	}{
 		{
+			desc:       "unique null-filtered index",
+			ddl:        "CREATE UNIQUE NULL_FILTERED INDEX i1 ON t1(c1)",
+			objectType: "INDEX",
+			table:      "i1",
+			want:       true,
+		},
+		{
+			desc:       "unique index",
+			ddl:        "CREATE UNIQUE INDEX i1 ON t1(c1)",
+			objectType: "INDEX",
+			table:      "i1",
+			want:       true,
+		},
+		{
+			desc:       "null-filtered index",
+			ddl:        "CREATE NULL_FILTERED INDEX i1 ON t1(c1)",
+			objectType: "INDEX",
+			table:      "i1",
+			want:       true,
+		},
+		{
 			desc:       "exact match",
 			ddl:        "CREATE TABLE t1 (\n",
 			objectType: "TABLE",
