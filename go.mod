@@ -28,7 +28,7 @@ require (
 	github.com/apstndb/spanvalue v0.9.2
 	github.com/bufbuild/protocompile v0.14.1
 	github.com/cloudspannerecosystem/memefish v0.9.0
-	github.com/creack/pty v1.1.24
+	github.com/creack/pty v1.1.25
 	github.com/fatih/color v1.19.0
 	github.com/go-sprout/sprout v1.1.2
 	github.com/goccy/go-yaml v1.19.2
