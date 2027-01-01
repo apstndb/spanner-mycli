@@ -1,6 +1,7 @@
 package mycli
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"regexp"
@@ -72,13 +73,24 @@ type ShowTablesStatement struct {
 	Schema string
 }
 
-func (s *ShowTablesStatement) Execute(ctx context.Context, session *Session, out OperationOutput) (*Result, error) {
-	alias := fmt.Sprintf("Tables_in_%s", session.systemVariables.Connection.Database)
-	stmt := spanner.Statement{
-		SQL:    fmt.Sprintf("SELECT t.TABLE_NAME AS %s FROM INFORMATION_SCHEMA.TABLES AS t WHERE t.TABLE_CATALOG = '' and t.TABLE_SCHEMA = @schema", spanvalue.QuoteIdentifier(session.systemVariables.Feature.DatabaseDialect, alias)),
+func (s *ShowTablesStatement) query(dialect databasepb.DatabaseDialect, database string) spanner.Statement {
+	selectSQL := fmt.Sprintf("SELECT t.TABLE_NAME AS %s FROM INFORMATION_SCHEMA.TABLES AS t WHERE ",
+		spanvalue.QuoteIdentifier(dialect, "Tables_in_"+database))
+	if dialect == databasepb.DatabaseDialect_POSTGRESQL {
+		// TABLE_CATALOG is the database name here, not an empty string.
+		return spanner.Statement{
+			SQL:    selectSQL + "t.TABLE_SCHEMA = $1",
+			Params: map[string]any{"p1": cmp.Or(s.Schema, "public")},
+		}
+	}
+	return spanner.Statement{
+		SQL:    selectSQL + "t.TABLE_CATALOG = '' and t.TABLE_SCHEMA = @schema",
 		Params: map[string]any{"schema": s.Schema},
 	}
+}
 
+func (s *ShowTablesStatement) Execute(ctx context.Context, session *Session, out OperationOutput) (*Result, error) {
+	stmt := s.query(session.systemVariables.Feature.DatabaseDialect, session.systemVariables.Connection.Database)
 	return executeInformationSchemaBasedStatement(ctx, session, "SHOW TABLES", stmt, nil)
 }
 
@@ -94,30 +106,45 @@ type ShowColumnsStatement struct {
 	Table  string
 }
 
-func (s *ShowColumnsStatement) Execute(ctx context.Context, session *Session, out OperationOutput) (*Result, error) {
-	stmt := spanner.Statement{
-		SQL: `SELECT
-  C.COLUMN_NAME as Field,
-  C.SPANNER_TYPE as Type,
-  C.IS_NULLABLE as ` + "`NULL`" + `,
-  I.INDEX_TYPE as Key,
-  IC.COLUMN_ORDERING as Key_Order,
-  CONCAT(CO.OPTION_NAME, "=", CO.OPTION_VALUE) as Options
+func (s *ShowColumnsStatement) query(dialect databasepb.DatabaseDialect) spanner.Statement {
+	const selectSQL = `SELECT
+  c.column_name AS "Field",
+  c.spanner_type AS "Type",
+  c.is_nullable AS "NULL",
+  i.index_type AS "Key",
+  ic.column_ordering AS "Key_Order",
+  co.option_name || '=' || co.option_value AS "Options"
 FROM
-  INFORMATION_SCHEMA.COLUMNS C
+  information_schema.columns AS c
 LEFT JOIN
-  INFORMATION_SCHEMA.INDEX_COLUMNS IC USING(TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME)
+  information_schema.index_columns AS ic
+  ON ic.table_schema = c.table_schema AND ic.table_name = c.table_name AND ic.column_name = c.column_name
 LEFT JOIN
-  INFORMATION_SCHEMA.INDEXES I USING(TABLE_SCHEMA, TABLE_NAME, INDEX_NAME)
+  information_schema.indexes AS i
+  ON i.table_schema = ic.table_schema AND i.table_name = ic.table_name AND i.index_name = ic.index_name
 LEFT JOIN
-  INFORMATION_SCHEMA.COLUMN_OPTIONS CO USING(TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME)
+  information_schema.column_options AS co
+  ON co.table_schema = c.table_schema AND co.table_name = c.table_name AND co.column_name = c.column_name
 WHERE
-  LOWER(C.TABLE_SCHEMA) = LOWER(@table_schema) AND LOWER(C.TABLE_NAME) = LOWER(@table_name)
+  %s
 ORDER BY
-  C.ORDINAL_POSITION ASC`,
+  c.ordinal_position ASC`
+	if dialect == databasepb.DatabaseDialect_POSTGRESQL {
+		return spanner.Statement{
+			SQL:    fmt.Sprintf(selectSQL, "c.table_schema = $1 AND c.table_name = $2"),
+			Params: map[string]any{"p1": cmp.Or(s.Schema, "public"), "p2": s.Table},
+		}
+	}
+	// The double quotes in this static query delimit output aliases.
+	return spanner.Statement{
+		SQL: fmt.Sprintf(strings.ReplaceAll(selectSQL, `"`, "`"),
+			"LOWER(c.table_schema) = LOWER(@table_schema) AND LOWER(c.table_name) = LOWER(@table_name)"),
 		Params: map[string]any{"table_name": s.Table, "table_schema": s.Schema},
 	}
+}
 
+func (s *ShowColumnsStatement) Execute(ctx context.Context, session *Session, out OperationOutput) (*Result, error) {
+	stmt := s.query(session.systemVariables.Feature.DatabaseDialect)
 	return executeInformationSchemaBasedStatement(ctx, session, "SHOW COLUMNS", stmt, func() error {
 		return fmt.Errorf("table %q doesn't exist in schema %q", s.Table, s.Schema)
 	})
