@@ -325,9 +325,10 @@ func executePDML(ctx context.Context, session *Session, sql string) (*Result, er
 		return nil, err
 	}
 
-	// Existing PARTITIONED_NON_ATOMIC behavior: empty QueryOptions. Mutation-limit
-	// fallback reuses executePartitionedUpdate with frozen options instead.
-	return executePartitionedUpdate(ctx, session, stmt, spanner.QueryOptions{})
+	opts := snapshotPDMLOptions(session)
+	// STATEMENT_TAG applies to one statement only.
+	session.systemVariables.Transaction.RequestTag = ""
+	return executePartitionedUpdate(ctx, session, stmt, opts)
 }
 
 func executePartitionedUpdate(ctx context.Context, session *Session, stmt spanner.Statement, opts spanner.QueryOptions) (*Result, error) {

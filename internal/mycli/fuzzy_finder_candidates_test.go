@@ -180,8 +180,8 @@ func TestFetchLocalCandidates(t *testing.T) {
 
 	params := f.fetchParamCandidates()
 	wantParams := []fzfItem{
-		{Value: "limit", Label: fmt.Sprintf("limit [%s] %s", paramKind(intLit), intLit.SQL())},
-		{Value: "name", Label: fmt.Sprintf("name [%s] %s", paramKind(typ), typ.SQL())},
+		{Value: "limit", Label: "limit [VALUE] INT64"},
+		{Value: "name", Label: "name [TYPE] " + typ.SQL()},
 	}
 	if diff := cmp.Diff(wantParams, params); diff != "" {
 		t.Fatalf("params mismatch (-want +got):\n%s", diff)
