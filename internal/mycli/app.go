@@ -409,6 +409,11 @@ func runWithOutput(ctx context.Context, opts *spannerOptions, stdout io.Writer, 
 		return fmt.Errorf("failed to connect to Spanner: %w", err)
 	}
 
+	// Set this default before the startup statements so that they can override it.
+	if progressBarByDefault(opts, os.Stdin) {
+		sysVars.Display.EnableProgressBar = true
+	}
+
 	// Startup statements run after connect and before batch/interactive input
 	// or the MCP server (#353). A failure aborts with a non-zero exit, same as
 	// batch mode.
@@ -427,7 +432,6 @@ func runWithOutput(ctx context.Context, opts *spannerOptions, stdout io.Writer, 
 
 	switch {
 	case interactive:
-		sysVars.Display.EnableProgressBar = true
 		return cli.RunInteractive(ctx)
 	default:
 		return cli.RunBatch(ctx, input)

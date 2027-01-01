@@ -157,6 +157,7 @@ func submitDdlStatements(ctx context.Context, session *Session, ddls []string, p
 	}
 
 	if mode == enums.DDLExecutionModeAsync {
+		teardown()
 		session.IncrementSchemaGeneration()
 		return formatAsyncDdlResult(op)
 	}

@@ -29,6 +29,7 @@ import (
 	"cloud.google.com/go/spanner/admin/database/apiv1/databasepb"
 	"github.com/apstndb/spanner-mycli/enums"
 	"github.com/apstndb/spanner-mycli/internal/mycli/streamio"
+	"github.com/creack/pty"
 	statuspb "google.golang.org/genproto/googleapis/rpc/status"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -248,6 +249,50 @@ func TestExecuteDdlStatementsRPC(t *testing.T) {
 		}
 		if !got.CommitTimestamp.Equal(commitTS) {
 			t.Fatalf("CommitTimestamp = %v, want %v", got.CommitTimestamp, commitTS)
+		}
+	})
+
+	t.Run("async stops progress bars", func(t *testing.T) {
+		t.Parallel()
+		server := newCompletedDDLServer(ddl, commitTS)
+		server.done = false
+		session := newDDLAdminSession(t, server)
+		session.systemVariables.Feature.DDLExecutionMode = enums.DDLExecutionModeAsync
+		session.systemVariables.Display.EnableProgressBar = true
+		// Progress bars refresh on their own only on a terminal.
+		terminal, tty, err := pty.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			_ = terminal.Close()
+			_ = tty.Close()
+		})
+		if err := pty.Setsize(tty, &pty.Winsize{Rows: 24, Cols: 80}); err != nil {
+			t.Fatal(err)
+		}
+		var written atomic.Int64
+		go func() {
+			buf := make([]byte, 4096)
+			for {
+				n, err := terminal.Read(buf)
+				written.Add(int64(n))
+				if err != nil {
+					return
+				}
+			}
+		}()
+		session.systemVariables.StreamManager = streamio.NewStreamManager(io.NopCloser(strings.NewReader("")), io.Discard, io.Discard)
+		session.systemVariables.StreamManager.SetTtyStream(tty)
+		if _, err := executeDdlStatements(t.Context(), session, []string{ddl}); err != nil {
+			t.Fatalf("executeDdlStatements() error = %v", err)
+		}
+		// Let the reader drain, then expect no more redraws.
+		time.Sleep(200 * time.Millisecond)
+		before := written.Load()
+		time.Sleep(time.Second)
+		if after := written.Load(); after != before {
+			t.Errorf("progress bars wrote %d bytes after the statement returned", after-before)
 		}
 	})
 
