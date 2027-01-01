@@ -176,6 +176,14 @@ func TestDefaultSequenceKindAlterSQL(t *testing.T) {
 	if got != want {
 		t.Fatalf("PostgreSQL = %q want %q", got, want)
 	}
+	got, err = defaultSequenceKindAlterSQL(databasepb.DatabaseDialect_GOOGLE_STANDARD_SQL, "my_db", defaultSequenceKindValue)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want = "ALTER DATABASE `my_db` SET OPTIONS (default_sequence_kind = 'bit_reversed_positive')"
+	if got != want {
+		t.Fatalf("GoogleSQL = %q want %q", got, want)
+	}
 	if _, err := defaultSequenceKindAlterSQL(databasepb.DatabaseDialect_GOOGLE_STANDARD_SQL, "Bad_ID", defaultSequenceKindValue); err == nil {
 		t.Fatal("expected unsafe database id")
 	}
