@@ -16,15 +16,17 @@ package format
 
 import (
 	"container/heap"
+	"slices"
 
 	"github.com/samber/lo"
 )
 
 // MarginalCostStrategy minimizes total wrap-lines across all cells using a
-// greedy max-heap approach. At each step, it allocates one extra character
-// to the column that yields the largest reduction in total wrap-lines.
+// greedy max-heap approach. At each step, it widens the column that saves the
+// most wrap-lines per added character, by the fewest characters that save any.
 //
-// Complexity: O(availableWidth * log(numCols)).
+// It evaluates each column at most once per candidate width, so the cost is
+// O(numCols * availableWidth) wrap-line counts.
 type MarginalCostStrategy struct{}
 
 func (MarginalCostStrategy) CalculateWidths(wc *widthCalculator, availableWidth int,
@@ -54,38 +56,61 @@ func (MarginalCostStrategy) CalculateWidths(wc *widthCalculator, availableWidth 
 		return adjustedWidths
 	}
 
-	// Compute current total wrap-lines per column.
+	// Compute current and minimum total wrap-lines per column. Only texts that a
+	// wider column can still improve affect the choice, so drop the others.
 	currentWrapLines := make([]int, numCols)
+	minWrapLines := make([]int, numCols)
 	for i := range numCols {
-		currentWrapLines[i] = totalWrapLines(wc, columnTexts[i], adjustedWidths[i])
+		columnTexts[i] = slices.DeleteFunc(columnTexts[i], func(text string) bool {
+			current := wrapLinesForWidth(wc, text, adjustedWidths[i])
+			minimum := wrapLinesForWidth(wc, text, availableWidth)
+			if current <= minimum {
+				return true
+			}
+			currentWrapLines[i] += current
+			minWrapLines[i] += minimum
+			return false
+		})
 	}
 
-	// Build max-heap keyed on marginal benefit.
+	// nextGain finds the narrowest widening of a column that saves lines.
+	// One more character often saves nothing: a 30-character value needs two
+	// lines at every width from 15 to 29.
+	nextGain := func(col int) (marginalEntry, bool) {
+		if currentWrapLines[col] <= minWrapLines[col] {
+			return marginalEntry{}, false
+		}
+		for step := 1; step <= remaining; step++ {
+			benefit := currentWrapLines[col] - totalWrapLines(wc, columnTexts[col], adjustedWidths[col]+step)
+			if benefit > 0 {
+				return marginalEntry{col: col, step: step, benefit: benefit}, true
+			}
+		}
+		return marginalEntry{}, false
+	}
+
+	// Build max-heap keyed on saved lines per added character.
 	h := make(marginalHeap, 0, numCols)
 	for i := range numCols {
-		benefit := currentWrapLines[i] - totalWrapLines(wc, columnTexts[i], adjustedWidths[i]+1)
-		if benefit > 0 {
-			h = append(h, marginalEntry{col: i, benefit: benefit})
+		if entry, ok := nextGain(i); ok {
+			h = append(h, entry)
 		}
 	}
 	heap.Init(&h)
 
-	// Greedily allocate one character at a time to the highest-benefit column.
-	for remaining > 0 && h.Len() > 0 {
+	// Greedily widen the column with the highest benefit per character.
+	for h.Len() > 0 {
 		top := heap.Pop(&h).(marginalEntry)
-		if top.benefit <= 0 {
-			break
+		if top.step > remaining {
+			continue // Other columns may still have a gain that fits.
 		}
 
-		adjustedWidths[top.col]++
-		remaining--
+		adjustedWidths[top.col] += top.step
+		remaining -= top.step
 		currentWrapLines[top.col] -= top.benefit
 
-		// Recompute benefit for the next increment.
-		newBenefit := currentWrapLines[top.col] - totalWrapLines(wc, columnTexts[top.col], adjustedWidths[top.col]+1)
-		if newBenefit > 0 {
-			top.benefit = newBenefit
-			heap.Push(&h, top)
+		if entry, ok := nextGain(top.col); ok {
+			heap.Push(&h, entry)
 		}
 	}
 
@@ -114,19 +139,22 @@ func totalWrapLines(wc *widthCalculator, texts []string, colWidth int) int {
 	return total
 }
 
-// marginalEntry holds a column index and its current marginal benefit.
+// marginalEntry holds the next widening of a column and the lines it saves.
 type marginalEntry struct {
 	col     int
+	step    int
 	benefit int
 }
 
-// marginalHeap implements heap.Interface for max-heap by benefit.
+// marginalHeap implements heap.Interface for max-heap by benefit per character.
 type marginalHeap []marginalEntry
 
-func (h marginalHeap) Len() int           { return len(h) }
-func (h marginalHeap) Less(i, j int) bool { return h[i].benefit > h[j].benefit } // max-heap
-func (h marginalHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
-func (h *marginalHeap) Push(x any)        { *h = append(*h, x.(marginalEntry)) }
+func (h marginalHeap) Len() int { return len(h) }
+func (h marginalHeap) Less(i, j int) bool {
+	return h[i].benefit*h[j].step > h[j].benefit*h[i].step
+}
+func (h marginalHeap) Swap(i, j int) { h[i], h[j] = h[j], h[i] }
+func (h *marginalHeap) Push(x any)   { *h = append(*h, x.(marginalEntry)) }
 func (h *marginalHeap) Pop() any {
 	old := *h
 	n := len(old)

@@ -93,13 +93,13 @@ func (f *TableStreamingFormatter) InitFormat(columnNames []string, config Format
 		headerForWidth = f.params.VerboseHeaders
 	}
 
-	// Calculate optimal widths using preview rows
-	f.calculateWidths(columnNames, headerForWidth, previewRows)
-	if f.streaming && !constrainedScreen(f.screenWidth) {
-		// Unlimited/unknown screens still compute leftover MaxInt budgets.
-		// Lock wrap and tablewriter to the same natural preview/header
-		// widths so later rows wrap instead of being cut, without an
-		// unbounded border.
+	if constrainedScreen(f.screenWidth) {
+		// Calculate optimal widths using preview rows
+		f.calculateWidths(columnNames, headerForWidth, previewRows)
+	} else {
+		// There is no budget for a strategy to divide. Lock wrap and
+		// tablewriter to the same natural preview/header widths so later
+		// streamed rows wrap instead of being cut, without an unbounded border.
 		f.widths = naturalPreviewWidths(f.newCondition(), headerForWidth, previewRows)
 	}
 

@@ -1,6 +1,9 @@
 package format
 
 import (
+	"bytes"
+	"math"
+	"strings"
 	"testing"
 
 	"github.com/apstndb/spanner-mycli/enums"
@@ -72,6 +75,42 @@ func TestMarginalCostStrategy(t *testing.T) {
 		if w < minColumnWidth {
 			t.Errorf("widths[%d] = %d, want >= %d", i, w, minColumnWidth)
 		}
+	}
+}
+
+func TestMarginalCostStrategyLooksPastPlateaus(t *testing.T) {
+	t.Parallel()
+
+	// Each value needs two lines at every width from 15 to 29.
+	rows := []Row{StringsToRow(strings.Repeat("x", 30), strings.Repeat("y", 30))}
+	got := MarginalCostStrategy{}.CalculateWidths(newTestWidthCalculator(), 62, []string{"a", "b"}, rows, make([]ColumnHint, 2))
+	for i, w := range got {
+		if w < 30 {
+			t.Errorf("widths = %v, want column %d to fit its 30-character value", got, i)
+		}
+	}
+}
+
+func TestUnlimitedWidthDoesNotWrap(t *testing.T) {
+	t.Parallel()
+
+	headers := []string{"id", "name", "note"}
+	rows := []Row{
+		StringsToRow("1", strings.Repeat("x", 29), strings.Repeat("y", 7)),
+		StringsToRow("12345678", "a", strings.Repeat("z", 30)),
+	}
+	for _, ws := range enums.WidthStrategyValues() {
+		t.Run(ws.String(), func(t *testing.T) {
+			t.Parallel()
+			var buf bytes.Buffer
+			if err := WriteTable(&buf, rows, headers, FormatConfig{WidthStrategy: ws}, math.MaxInt, ModeTable); err != nil {
+				t.Fatal(err)
+			}
+			// Three borders, the header, and one line per row.
+			if got, want := strings.Count(buf.String(), "\n"), 4+len(rows); got != want {
+				t.Errorf("got %d lines, want %d:\n%s", got, want, buf.String())
+			}
+		})
 	}
 }
 
