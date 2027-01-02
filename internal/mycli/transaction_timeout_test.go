@@ -801,7 +801,9 @@ func TestTransactionTimeoutBatchDMLCancelsWhileMutexHeld(t *testing.T) {
 			ctx := t.Context()
 			session := sessionForTM(t, h.tm)
 			h.attachSessionClient(session)
-			mustExec(t, ctx, session, "SET TRANSACTION_TIMEOUT = '30ms'")
+			// The constructor RPCs must finish before this deadline even on a
+			// loaded machine. Only the blocked batch RPC should outlast it.
+			mustExec(t, ctx, session, "SET TRANSACTION_TIMEOUT = '500ms'")
 			ownerReady := make(chan *transactionContext, 1)
 			// Arm via constructor before blocking Batch DML so first-use is the
 			// BeginTransaction RPC, then expire during the mutex-held batch RPC.
