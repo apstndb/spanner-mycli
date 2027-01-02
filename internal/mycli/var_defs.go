@@ -290,7 +290,7 @@ var varDefs = []varDef{
 	},
 	{
 		name:  "CLI_ENABLE_PROGRESS_BAR",
-		desc:  "A boolean indicating whether to display progress bars during operations. The default is false.",
+		desc:  "A boolean indicating whether to display progress bars during operations. The default is true in interactive mode and false otherwise.",
 		scope: scopeSession,
 		bind:  func(sv *systemVariables) Variable { return BoolVar(&sv.Display.EnableProgressBar) },
 	},

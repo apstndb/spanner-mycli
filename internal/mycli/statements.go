@@ -709,12 +709,19 @@ type StartBatchStatement struct {
 }
 
 func (s *StartBatchStatement) Execute(ctx context.Context, session *Session, out OperationOutput) (*Result, error) {
+	result := &Result{KeepVariables: true}
 	if s.Mode == batchModeDDL {
 		if session.batch.IsActive() {
 			return nil, fmt.Errorf("already in batch, you should execute ABORT BATCH")
 		}
-		if _, err := prepareDDLInTransaction(ctx, session); err != nil {
+		prep, err := prepareDDLInTransaction(ctx, session)
+		if err != nil {
 			return nil, err
+		}
+		if prep != nil && prep.committed {
+			// CLI_DDL_IN_TRANSACTION_MODE committed the open transaction, so
+			// report that commit the same way as COMMIT.
+			result = &Result{CommitTimestamp: prep.commitTS, CommitStats: prep.resp.CommitStats}
 		}
 	} else if session.txn != nil && session.txn.HasAutomaticDML() {
 		return nil, fmt.Errorf("already in batch, you should execute ABORT BATCH")
@@ -722,7 +729,7 @@ func (s *StartBatchStatement) Execute(ctx context.Context, session *Session, out
 	if err := session.batch.Start(s.Mode); err != nil {
 		return nil, err
 	}
-	return &Result{KeepVariables: true}, nil
+	return result, nil
 }
 
 type AbortBatchStatement struct{}

@@ -38,7 +38,7 @@ type StreamingProcessor struct {
 // TablePreviewProcessor collects a configurable number of rows for table width calculation.
 // This allows table formats to determine optimal column widths before starting output.
 type TablePreviewProcessor struct {
-	previewSize int   // Number of rows to preview (0 = all rows for non-streaming)
+	previewSize int   // Number of rows to preview (0 = headers only, negative = all rows)
 	previewRows []Row // Collected preview rows
 	formatter   format.StreamingFormatter
 	metadata    *sppb.ResultSetMetadata
@@ -48,7 +48,8 @@ type TablePreviewProcessor struct {
 }
 
 // NewTablePreviewProcessor creates a processor that previews rows for width calculation.
-// previewSize of 0 means collect all rows (non-streaming mode).
+// previewSize of 0 uses only the headers. A negative previewSize collects all
+// rows, so output starts in Finish.
 func NewTablePreviewProcessor(formatter format.StreamingFormatter, previewSize int) *TablePreviewProcessor {
 	return &TablePreviewProcessor{
 		formatter:   formatter,

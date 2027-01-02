@@ -41,7 +41,7 @@ var missingDefaultSequenceKindRe = regexp.MustCompile(
 	`Please specify the sequence kind explicitly or set the database option\s+['\x60]?default_sequence_kind['\x60]?\s*\.`,
 )
 
-var defaultSequenceKindDatabaseIDRe = regexp.MustCompile(`^[a-z][-a-z0-9]*[a-z0-9]$`)
+var defaultSequenceKindDatabaseIDRe = regexp.MustCompile(`^[a-z][-_a-z0-9]*[a-z0-9]$`)
 
 func DefaultSequenceKindVar(ptr *string) *VarHandler[string] {
 	return &VarHandler[string]{
