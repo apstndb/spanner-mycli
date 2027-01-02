@@ -25,11 +25,11 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-// Decoder-only inspector of pinned cloud.google.com/go/spanner v1.95.0
+// Decoder-only inspector of pinned cloud.google.com/go/spanner v1.96.2
 // BatchReadOnlyTransactionID.MarshalBinary / Partition.MarshalBinary.
 //
 // The SDK does not expose Partition.qreq. This inspector reads the same gob
-// field order and proto encoding as v1.95.0 batch.go MarshalBinary so native
+// field order and proto encoding as v1.96.2 batch.go MarshalBinary so native
 // consistency can be checked before UnmarshalBinary / Execute. If that layout
 // changes, this inspector must change with the pin. It is not a second
 // production encoder; Execute still uses SDK UnmarshalBinary.

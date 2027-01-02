@@ -470,7 +470,7 @@ var clientSideStatementDefs = []*clientSideStatementDef{
 			{
 				Usage:  `Show specific operation (async)`,
 				Syntax: `SHOW OPERATION <operation-id-or-name> [ASYNC|SYNC]`,
-				Note:   `Attach to and monitor a specific Long Running Operation by its operation ID or full operation name. ASYNC (default) returns current status, SYNC provides real-time monitoring (planned).`,
+				Note:   `Attach to and monitor a specific Long Running Operation by its operation ID or full operation name. ASYNC (default) returns current status, SYNC monitors the operation until it completes.`,
 			},
 		},
 		Pattern: regexp.MustCompile(`(?is)^SHOW\s+OPERATION\s+(?P<operation>.+?)(?:\s+(?P<mode>SYNC|ASYNC))?$`),

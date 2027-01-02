@@ -923,7 +923,7 @@ per-client tracer API: the pinned Go SDK records through the process-global
     not evidence of managed server spans. The emulator cannot establish
     server-trace behavior. `SPANNER_ENABLE_END_TO_END_TRACING` may still be
     honored by the SDK when CLI traces are off.
-  - Privacy: only the pinned `cloud.google.com/go/spanner` v1.95.0
+  - Privacy: only the pinned `cloud.google.com/go/spanner` v1.96.2
     instrumentation scope and known `startSpan` names are exported
     (`NewClient`, `CreateSession`, `Read`, `Query`, `Update`, `BatchUpdate`,
     `RowIterator`, `PartitionedUpdate`, `ReadWriteTransaction`,

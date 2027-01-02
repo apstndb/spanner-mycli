@@ -23,13 +23,13 @@ import (
 
 // bigQueryClassificationCopy returns a classification-only view of sql.
 //
-// memefish v0.8.1 ends `--`/`#` comments at LF only and does not treat ASCII
-// backspace as whitespace. GoogleSQL line comments end at CR or LF, and
-// backspace is whitespace. Mapping CR to LF and backspace to space makes the
-// token walk conservative for the READONLY guard (a comment cannot hide a later
-// DELETE across a raw CR). The substitutions do not add or remove quote, slash,
-// or semicolon bytes. The original SQL is not modified and remains the payload
-// passed to BigQuery.
+// GoogleSQL line comments end at CR or LF, and backspace is whitespace. memefish
+// v0.9.0 rejects backspace. It ends line comments at CR, but versions up to
+// v0.8.1 did not, so the READONLY guard does not depend on it. Mapping CR to LF
+// and backspace to space keeps the token walk conservative (a comment cannot
+// hide a later DELETE across a raw CR). The substitutions do not add or remove
+// quote, slash, or semicolon bytes. The original SQL is not modified and remains
+// the payload passed to BigQuery.
 func bigQueryClassificationCopy(sql string) string {
 	return strings.NewReplacer("\r", "\n", "\b", " ").Replace(sql)
 }
@@ -45,10 +45,9 @@ func bigQueryClassificationCopy(sql string) string {
 // mutating. A positive verdict requires a complete walk to EOF. Pipe CALL/SET/
 // DROP inside a query are not statement-root operations and are not blacklisted.
 //
-// Truncated octal/hex/unicode escapes in memefish v0.8.1 can panic with
-// runtime.Error while building a diagnostic whose end exceeds Buffer.
-// Lexer.NextToken recovers only *memefish.Error and re-panics the rest. The
-// recover here is classifier-local: any panic becomes unknown/mutating. Do not reuse
+// Lexer.NextToken recovers only *memefish.Error and re-panics the rest. For
+// example, truncated escapes in memefish v0.8.1 panicked with runtime.Error;
+// v0.9.0 returns an error for them. The recover here is classifier-local: any panic becomes unknown/mutating. Do not reuse
 // recoverMemefishParserPanic, which deliberately re-panics runtime.Error.
 func bigQueryStatementMutates(sql string) (mutating bool) {
 	mutating = true
@@ -60,7 +59,7 @@ func bigQueryStatementMutates(sql string) (mutating bool) {
 	return !bigQueryPayloadIsReadOnly(bigQueryClassificationCopy(sql))
 }
 
-// overlappingBlockComment is the three-byte sequence memefish v0.8.1 emits as a
+// overlappingBlockComment is the three-byte sequence memefish v0.9.0 emits as a
 // closed comment because skipCommentUntil("*/") starts at the opening slash and
 // therefore matches the overlapping "*/" inside "/*/" after one skip.
 // GoogleSQL requires a later star-slash closer (cs_comment in googlesql.tm), so

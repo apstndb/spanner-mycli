@@ -16,6 +16,8 @@ package mycli
 
 import (
 	"context"
+	"runtime/debug"
+	"strings"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/sdk/instrumentation"
@@ -25,13 +27,12 @@ import (
 )
 
 const (
-	spannerTracesScopeName    = "cloud.google.com/go/spanner"
-	spannerTracesScopeVersion = "1.95.0" // pin: cloud.google.com/go/spanner in go.mod
-	spannerTracesServiceName  = "spanner-mycli"
+	spannerTracesScopeName   = "cloud.google.com/go/spanner"
+	spannerTracesServiceName = "spanner-mycli"
 )
 
 // Known startSpan names after prependPackageName in cloud.google.com/go/spanner
-// v1.95.0 (client.go, sessionclient.go, transaction.go, read.go, pdml.go).
+// v1.96.2 (client.go, sessionclient.go, transaction.go, read.go, pdml.go).
 // Review this allowlist on every go-spanner upgrade. Unknown names are dropped.
 var spannerTracesAllowedNames = map[string]string{
 	"cloud.google.com/go/spanner.NewClient":                       "NewClient",
@@ -51,8 +52,32 @@ var spannerTracesAllowedNames = map[string]string{
 
 var (
 	spannerTracesFixedResource = sdkresource.NewSchemaless(attribute.String("service.name", spannerTracesServiceName))
-	spannerTracesFixedScope    = instrumentation.Scope{Name: spannerTracesScopeName, Version: spannerTracesScopeVersion}
+	spannerTracesFixedScope    = instrumentation.Scope{Name: spannerTracesScopeName, Version: spannerTracesScopeVersion()}
 )
+
+// spannerTracesScopeVersion returns the linked Spanner client version as that
+// client reports it, or "" without build information (such as in go test).
+func spannerTracesScopeVersion() string {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return ""
+	}
+	return linkedModuleVersion(info, spannerTracesScopeName)
+}
+
+// linkedModuleVersion returns a dependency's version without the "v" prefix.
+func linkedModuleVersion(info *debug.BuildInfo, path string) string {
+	for _, dep := range info.Deps {
+		if dep.Path != path {
+			continue
+		}
+		if dep.Replace != nil {
+			dep = dep.Replace
+		}
+		return strings.TrimPrefix(dep.Version, "v")
+	}
+	return ""
+}
 
 // sanitizedReadOnlySpan embeds the sealed SDK interface so private() is
 // supplied by the embedded value. Every string/privacy carrier that

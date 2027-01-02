@@ -934,7 +934,7 @@ func (tm *TransactionManager) BeginReadWriteTransactionLocked(ctx context.Contex
 	// Start the logical budget before constructor BeginTransaction. Merely
 	// allocating the owner or taking a multiplexed session is not enough;
 	// the statement-based SDK constructor issues an explicit BeginTransaction
-	// RPC (v1.95.0 ReadWriteStmtBasedTransaction.isDefaultInlinedBegin=false).
+	// RPC (v1.96.2 ReadWriteStmtBasedTransaction.isDefaultInlinedBegin=false).
 	ctx, cancelDeadline := tm.armAndBindDeadlineLocked(ctx)
 	defer cancelDeadline()
 
