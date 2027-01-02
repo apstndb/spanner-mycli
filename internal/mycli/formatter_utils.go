@@ -25,8 +25,8 @@ func streamingProcessorForMode(render queryRendering, out io.Writer, screenWidth
 
 	// Special handling for table formats with preview (need screenWidth)
 	if fmtMode.IsTableMode() {
-		// 0 means headers-only preview (stream all rows)
-		previewSize := max(int(config.PreviewRows), 0)
+		// 0 previews only the headers; a negative value previews all rows.
+		previewSize := int(config.PreviewRows)
 		tableFormatter := format.NewTableStreamingFormatter(out, config, screenWidth, previewSize, fmtMode)
 		return NewTablePreviewProcessor(tableFormatter, previewSize), nil
 	}

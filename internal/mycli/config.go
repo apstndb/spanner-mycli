@@ -881,6 +881,27 @@ func collectStartupSQL(opts *spannerOptions) []string {
 	return parts
 }
 
+// readsInteractiveInput reports whether run() starts an interactive session:
+// no input option or --mcp is given, and stdin is a terminal.
+func readsInteractiveInput(opts *spannerOptions, stdin io.Reader) bool {
+	if opts.MCP || cmp.Or(opts.Execute, opts.SQL, opts.File, opts.Source) != "" {
+		return false
+	}
+	f, ok := stdin.(*os.File)
+	return ok && term.IsTerminal(int(f.Fd()))
+}
+
+// progressBarByDefault reports whether run() turns on CLI_ENABLE_PROGRESS_BAR:
+// interactive sessions do, unless --set names the variable.
+func progressBarByDefault(opts *spannerOptions, stdin io.Reader) bool {
+	for name := range opts.Set {
+		if strings.EqualFold(name, "CLI_ENABLE_PROGRESS_BAR") {
+			return false
+		}
+	}
+	return readsInteractiveInput(opts, stdin)
+}
+
 // determineInputAndMode decides whether to run in interactive or batch mode
 // and returns the input string, interactive flag, and any error.
 func determineInputAndMode(ctx context.Context, opts *spannerOptions, stdin io.Reader) (input string, interactive bool, err error) {
@@ -923,8 +944,7 @@ func determineInputAndMode(ctx context.Context, opts *spannerOptions, stdin io.R
 		return string(b), false, nil
 	default:
 		// No command line options - check if terminal is available
-		// Check if stdin is an *os.File to determine if it's a terminal
-		if f, ok := stdin.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
+		if readsInteractiveInput(opts, stdin) {
 			// Terminal available - run interactively
 			return "", true, nil
 		}

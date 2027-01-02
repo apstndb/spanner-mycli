@@ -47,7 +47,8 @@ type TableStreamingFormatter struct {
 
 // NewTableStreamingFormatter creates a streaming table formatter.
 // Used by the streaming pipeline where rows are output as they arrive.
-// previewSize determines how many rows to buffer for width calculation (0 = headers-only).
+// previewSize determines how many rows to buffer for width calculation
+// (0 = headers only, negative = all rows).
 // mode specifies the table mode (ModeTable, ModeTableComment, ModeTableDetailComment).
 func NewTableStreamingFormatter(out io.Writer, config FormatConfig, screenWidth int, previewSize int, mode Mode) *TableStreamingFormatter {
 	return &TableStreamingFormatter{
@@ -93,13 +94,13 @@ func (f *TableStreamingFormatter) InitFormat(columnNames []string, config Format
 		headerForWidth = f.params.VerboseHeaders
 	}
 
-	// Calculate optimal widths using preview rows
-	f.calculateWidths(columnNames, headerForWidth, previewRows)
-	if f.streaming && !constrainedScreen(f.screenWidth) {
-		// Unlimited/unknown screens still compute leftover MaxInt budgets.
-		// Lock wrap and tablewriter to the same natural preview/header
-		// widths so later rows wrap instead of being cut, without an
-		// unbounded border.
+	if constrainedScreen(f.screenWidth) {
+		// Calculate optimal widths using preview rows
+		f.calculateWidths(columnNames, headerForWidth, previewRows)
+	} else {
+		// There is no budget for a strategy to divide. Lock wrap and
+		// tablewriter to the same natural preview/header widths so later
+		// streamed rows wrap instead of being cut, without an unbounded border.
 		f.widths = naturalPreviewWidths(f.newCondition(), headerForWidth, previewRows)
 	}
 
