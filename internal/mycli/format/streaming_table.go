@@ -47,7 +47,8 @@ type TableStreamingFormatter struct {
 
 // NewTableStreamingFormatter creates a streaming table formatter.
 // Used by the streaming pipeline where rows are output as they arrive.
-// previewSize determines how many rows to buffer for width calculation (0 = headers-only).
+// previewSize determines how many rows to buffer for width calculation
+// (0 = headers only, negative = all rows).
 // mode specifies the table mode (ModeTable, ModeTableComment, ModeTableDetailComment).
 func NewTableStreamingFormatter(out io.Writer, config FormatConfig, screenWidth int, previewSize int, mode Mode) *TableStreamingFormatter {
 	return &TableStreamingFormatter{

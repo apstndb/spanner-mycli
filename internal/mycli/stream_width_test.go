@@ -67,6 +67,49 @@ func TestTablePreviewProcessorStreamingPreservesValue(t *testing.T) {
 	}
 }
 
+func TestStreamingTablePreviewRowsSetsWidth(t *testing.T) {
+	t.Parallel()
+	md := &sppb.ResultSetMetadata{
+		RowType: &sppb.StructType{Fields: []*sppb.StructType_Field{
+			{Name: "id", Type: &sppb.Type{Code: sppb.TypeCode_STRING}},
+		}},
+	}
+	for _, tt := range []struct {
+		name        string
+		previewRows int64
+		want        bool // the last value fits on one line
+	}{
+		{name: "all rows", previewRows: -1, want: true},
+		{name: "headers only", previewRows: 0, want: false},
+		{name: "first row", previewRows: 1, want: false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var buf bytes.Buffer
+			config := format.FormatConfig{PreviewRows: tt.previewRows}
+			render := queryRendering{CLIFormat: enums.DisplayModeTable, Formatter: config}
+			proc, err := streamingProcessorForMode(render, &buf, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := proc.Init(md, config); err != nil {
+				t.Fatal(err)
+			}
+			for _, value := range []string{"a", streamWidthFullValue} {
+				if err := proc.ProcessRow(toRow(value)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := proc.Finish(QueryStats{}, 2); err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.Contains(buf.String(), streamWidthFullValue); got != tt.want {
+				t.Errorf("last value on one line = %v, want %v:\n%s", got, tt.want, buf.String())
+			}
+		})
+	}
+}
+
 type streamWidthRPCServer struct {
 	queryCacheRPCServer
 	value string
