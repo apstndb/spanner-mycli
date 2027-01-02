@@ -491,7 +491,9 @@ func TestExecuteDdlStatementsRPC(t *testing.T) {
 		session := newDDLAdminSession(t, server)
 		session.systemVariables.Feature.DDLExecutionMode = enums.DDLExecutionModeAsyncWait
 		session.systemVariables.Feature.DDLAsyncWaitTimeout = time.Minute
-		caller, cancel := context.WithTimeout(t.Context(), 30*time.Millisecond)
+		// UpdateDatabaseDdl must finish before this deadline even on a loaded
+		// machine. Only the blocked poll should outlast it.
+		caller, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
 		defer cancel()
 		before := session.SchemaGeneration()
 		started := time.Now()
@@ -506,7 +508,7 @@ func TestExecuteDdlStatementsRPC(t *testing.T) {
 		if !errors.Is(err, context.DeadlineExceeded) && status.Code(err) != codes.DeadlineExceeded {
 			t.Fatalf("error = %v, want DeadlineExceeded cause", err)
 		}
-		if elapsed >= 400*time.Millisecond {
+		if elapsed >= 30*time.Second {
 			t.Fatalf("elapsed %v, want caller deadline, not the 1m wait budget", elapsed)
 		}
 		if session.SchemaGeneration() != before+1 {

@@ -1315,7 +1315,9 @@ func (f *fuzzyFinderCommand) fetchOperationCandidates(ctx context.Context) ([]fz
 }
 
 // fetchParamCandidates returns query parameter names from the current session.
-// Each candidate's Value is the parameter name and Label shows "name [KIND] sql".
+// Each candidate's Value is the parameter name and Label shows
+// "name [KIND] TYPE". Like SHOW PARAMS, it leaves out the value, which may be a
+// secret or a large retained result.
 func (f *fuzzyFinderCommand) fetchParamCandidates() []fzfItem {
 	sv := f.cli.SystemVariables
 	if sv == nil {
@@ -1331,10 +1333,10 @@ func (f *fuzzyFinderCommand) fetchParamCandidates() []fzfItem {
 	items := make([]fzfItem, 0, len(names))
 	for _, name := range names {
 		v := params[name]
-		kind := paramKind(v)
+		typ, _, _ := parameterDescription(v)
 		items = append(items, fzfItem{
 			Value: name,
-			Label: fmt.Sprintf("%s [%s] %s", name, kind, v.SQL()),
+			Label: fmt.Sprintf("%s [%s] %s", name, paramKind(v), typ),
 		})
 	}
 	return items
