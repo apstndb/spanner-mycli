@@ -814,6 +814,37 @@ func Test_createSystemVariablesFromOptions(t *testing.T) {
 	}
 }
 
+func TestProgressBarByDefault(t *testing.T) {
+	t.Parallel()
+	terminal, tty, err := pty.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = terminal.Close()
+		_ = tty.Close()
+	})
+	for _, tt := range []struct {
+		name  string
+		opts  *spannerOptions
+		stdin io.Reader
+		want  bool
+	}{
+		{name: "interactive", opts: &spannerOptions{}, stdin: tty, want: true},
+		{name: "interactive with another variable", opts: &spannerOptions{Set: map[string]string{"CLI_PROMPT": "> "}}, stdin: tty, want: true},
+		{name: "interactive with explicit value", opts: &spannerOptions{Set: map[string]string{"cli_enable_progress_bar": "false"}}, stdin: tty},
+		{name: "piped input", opts: &spannerOptions{}, stdin: strings.NewReader("")},
+		{name: "execute option", opts: &spannerOptions{Execute: "SELECT 1"}, stdin: tty},
+		{name: "mcp", opts: &spannerOptions{MCP: true}, stdin: tty},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := progressBarByDefault(tt.opts, tt.stdin); got != tt.want {
+				t.Errorf("progressBarByDefault() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestDetermineInputAndMode(t *testing.T) {
 	t.Parallel()
 	// Helper to create stdin based on usePTY flag
