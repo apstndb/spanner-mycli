@@ -174,7 +174,9 @@ func (tm *TransactionManager) retireMatchingOwner(owner *transactionContext) {
 		owner.expirePending = true
 		owner.Close()
 	} else {
+		tm.rollbackTimedOutOwnerLocked(owner)
 		tm.retireTransactionContextLocked()
+		tm.txnTimeoutNotice = fmt.Errorf("%w", errTransactionTimeout)
 	}
 	if hook := tm.timeoutAfterExpire; hook != nil {
 		hook(owner)
@@ -196,4 +198,75 @@ func annotateTransactionTimeout(err error, owner *transactionContext) error {
 
 func isDeadlineExceeded(err error) bool {
 	return errors.Is(err, context.DeadlineExceeded) || status.Code(err) == codes.DeadlineExceeded
+}
+
+// rollbackTimedOutOwnerLocked rolls back the physical read/write transaction of
+// an owner whose TRANSACTION_TIMEOUT fired, using a bounded fresh context
+// because the owner deadline has already passed. Caller must hold tm.mu.
+func (tm *TransactionManager) rollbackTimedOutOwnerLocked(owner *transactionContext) {
+	if owner == nil {
+		return
+	}
+	if rw, ok := owner.txn.(*spanner.ReadWriteStmtBasedTransaction); ok && rw != nil {
+		ctx, cancel := savepointCleanupContext()
+		rw.Rollback(ctx)
+		cancel()
+	}
+}
+
+// retireTimedOutIfPendingLocked finishes a TRANSACTION_TIMEOUT expiry that fired
+// during a statement: it rolls back and retires the owner and records the
+// one-shot notice for the next command. Caller must hold tm.mu.
+func (tm *TransactionManager) retireTimedOutIfPendingLocked() bool {
+	if tm.tc == nil || !tm.tc.expirePending || tm.tc.idleExpired {
+		return false
+	}
+	owner := tm.tc
+	tm.rollbackTimedOutOwnerLocked(owner)
+	tm.retireTransactionContextLocked()
+	tm.txnTimeoutNotice = fmt.Errorf("%w", errTransactionTimeout)
+	return true
+}
+
+// consumeTransactionTimeoutNotice returns the pending TRANSACTION_TIMEOUT
+// notice once, unless the statement acknowledges it (BEGIN, ROLLBACK, USE,
+// DETACH), matching CLI_IDLE_TRANSACTION_TIMEOUT.
+func (tm *TransactionManager) consumeTransactionTimeoutNotice(stmt Statement) error {
+	if tm == nil {
+		return nil
+	}
+	tm.mu.Lock()
+	defer tm.mu.Unlock()
+	if tm.txnTimeoutNotice == nil {
+		return nil
+	}
+	if acksIdleNotice(stmt) {
+		tm.txnTimeoutNotice = nil
+		return nil
+	}
+	if !reportsTransactionTimeoutNotice(stmt) {
+		// Client-only commands (SET, SHOW, RESET, HELP, ...) neither report
+		// nor consume the notice, so the next database statement still sees it.
+		return nil
+	}
+	err := tm.txnTimeoutNotice
+	tm.txnTimeoutNotice = nil
+	return err
+}
+
+// reportsTransactionTimeoutNotice reports whether stmt runs against the
+// database or ends the transaction, so a TRANSACTION_TIMEOUT expiry that
+// retired the explicit transaction must be surfaced before it executes.
+func reportsTransactionTimeoutNotice(stmt Statement) bool {
+	switch stmt.(type) {
+	case *CommitStatement, *DmlStatement, *SelectStatement, *MutateStatement,
+		*PartitionedDmlStatement, *ExplainStatement, *ExplainAnalyzeStatement,
+		*ExplainAnalyzeDmlStatement, *DescribeStatement, *DdlStatement,
+		*BulkDdlStatement, *TruncateTableStatement, *RunBatchStatement,
+		*BatchDMLStatement, *SavepointStatement, *RollbackToSavepointStatement,
+		*ReleaseSavepointStatement:
+		return true
+	default:
+		return false
+	}
 }
