@@ -153,7 +153,7 @@ func TestInspectNativePartitionRejects(t *testing.T) {
 	}
 }
 
-// craftTestQueryPartition is test-only construction of the v1.95.0 Partition
+// craftTestQueryPartition is test-only construction of the v1.96.2 Partition
 // gob/proto layout. Production does not ship a second encoder.
 func craftTestQueryPartition(pt []byte, req *sppb.ExecuteSqlRequest) ([]byte, error) {
 	var buf bytes.Buffer

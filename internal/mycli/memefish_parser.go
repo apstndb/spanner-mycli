@@ -23,7 +23,7 @@ import (
 
 // recoverMemefishParserPanic converts upstream malformed-input panics to
 // returned errors. The known unclosed-string case returns an error in memefish
-// v0.8.1, but callers retain this boundary in case an upstream parse operation
+// v0.9.0, but callers retain this boundary in case an upstream parse operation
 // panics. Mirror Lexer.NextToken's boundary by re-panicking every other value.
 func recoverMemefishParserPanic[T any](parse func() (T, error)) (result T, err error) {
 	defer func() {

@@ -34,7 +34,7 @@ import (
 // Pinned Java TransactionMutationLimitExceededException classifier
 // (googleapis/google-cloud-java@dd2c41a0). Do not use
 // (*spanner.Error).GRPCStatus() / status.Convert(spannerErr) for Help:
-// cloud.google.com/go/spanner v1.95.0 reconstructs status.New(code, desc)
+// cloud.google.com/go/spanner v1.96.2 reconstructs status.New(code, desc)
 // and drops details. Inspect the unwrapped *apierror.APIError instead.
 const (
 	mutationLimitSentence     = "The transaction contains too many mutations."

@@ -15,6 +15,7 @@
 package mycli
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -72,5 +73,17 @@ func TestParseQueryProfilePreservesQueryStatsUnknown(t *testing.T) {
 	}
 	if got.Fprint != "123" {
 		t.Errorf("Fprint = %q, want %q", got.Fprint, "123")
+	}
+}
+
+func TestQueryFingerprintErrorShowsSyntax(t *testing.T) {
+	t.Parallel()
+	for _, command := range []string{"SHOW QUERY STATS", "SHOW QUERY PROFILE"} {
+		for _, arg := range []string{"", " ", " abc"} {
+			_, err := BuildStatement(command + arg)
+			if err == nil || !strings.Contains(err.Error(), command+" <fingerprint>") {
+				t.Errorf("BuildStatement(%q) error = %v, want the expected syntax", command+arg, err)
+			}
+		}
 	}
 }

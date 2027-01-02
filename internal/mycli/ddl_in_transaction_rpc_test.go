@@ -441,9 +441,15 @@ func TestDDLInTransactionStartBatchAutoCommitConstructor(t *testing.T) {
 	ctx := t.Context()
 	mustExec(t, ctx, h.session, "SET CLI_DDL_IN_TRANSACTION_MODE = 'AUTO_COMMIT_TRANSACTION'")
 	mustExec(t, ctx, h.session, "BEGIN RW")
-	mustExec(t, ctx, h.session, "START BATCH DDL")
+	result := mustExec(t, ctx, h.session, "START BATCH DDL")
 	if len(h.hb.server.commits) != 1 {
 		t.Fatalf("START BATCH DDL AUTO_COMMIT constructor-only commits, got %v", h.hb.server.commits)
+	}
+	if result.CommitTimestamp.IsZero() {
+		t.Error("START BATCH DDL must report the commit timestamp")
+	}
+	if result.KeepVariables {
+		t.Error("START BATCH DDL must update COMMIT_TIMESTAMP after a commit")
 	}
 	if h.adminCalled() {
 		t.Fatal("START must not submit Admin")

@@ -39,7 +39,7 @@ type exportIdentRow struct {
 
 const sqlExportMissingTableNameErr = "SQL export requires a table name. Auto-detection failed (query may be too complex).\n" +
 	"Options:\n" +
-	"  1. Use DUMP TABLE for full table exports\n" +
+	"  1. Use DUMP TABLES for full table exports\n" +
 	"  2. Set CLI_SQL_TABLE_NAME explicitly for complex queries\n" +
 	"  3. Ensure your query matches: SELECT * FROM table_name [WHERE/ORDER BY/LIMIT]"
 

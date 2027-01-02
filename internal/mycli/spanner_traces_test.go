@@ -25,6 +25,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"testing"
@@ -858,7 +859,7 @@ func requireSanitizedTraceExport(t *testing.T, sink *otlpSink, wantErrorCode boo
 			}
 			for _, ss := range rs.GetScopeSpans() {
 				if sc := ss.GetScope(); sc != nil {
-					if sc.GetName() != spannerTracesScopeName || sc.GetVersion() != spannerTracesScopeVersion {
+					if sc.GetName() != spannerTracesScopeName || sc.GetVersion() != spannerTracesScopeVersion() {
 						t.Fatalf("scope = %s %s", sc.GetName(), sc.GetVersion())
 					}
 					if len(sc.GetAttributes()) != 0 {
@@ -934,6 +935,24 @@ func containsAllStrings(have, need []string) bool {
 		}
 	}
 	return true
+}
+
+func TestLinkedModuleVersion(t *testing.T) {
+	t.Parallel()
+	info := &debug.BuildInfo{Deps: []*debug.Module{
+		{Path: "cloud.google.com/go", Version: "v0.1.0"},
+		{Path: "cloud.google.com/go/spanner", Version: "v1.2.3"},
+		{Path: "example.com/fork", Version: "v1.0.0", Replace: &debug.Module{Path: "example.com/other", Version: "v2.0.0"}},
+	}}
+	for path, want := range map[string]string{
+		"cloud.google.com/go/spanner": "1.2.3",
+		"example.com/fork":            "2.0.0",
+		"example.com/missing":         "",
+	} {
+		if got := linkedModuleVersion(info, path); got != want {
+			t.Errorf("linkedModuleVersion(%q) = %q, want %q", path, got, want)
+		}
+	}
 }
 
 func containsAnyString(have, bad []string) bool {

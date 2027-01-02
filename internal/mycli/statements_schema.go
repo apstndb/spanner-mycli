@@ -363,7 +363,7 @@ func isCreateDDL(ddl string, objectType string, schema string, table string) boo
 	schema = regexp.QuoteMeta(schema)
 	table = regexp.QuoteMeta(table)
 
-	re := fmt.Sprintf("(?i)^CREATE (?:(?:NULL_FILTERED|UNIQUE) )?(?:OR REPLACE )?%s ", objectType)
+	re := fmt.Sprintf("(?i)^CREATE (?:UNIQUE )?(?:NULL_FILTERED )?(?:OR REPLACE )?%s ", objectType)
 
 	if schema != "" {
 		re += fmt.Sprintf("(%[1]s|`%[1]s`)", schema)

@@ -470,7 +470,7 @@ var clientSideStatementDefs = []*clientSideStatementDef{
 			{
 				Usage:  `Show specific operation (async)`,
 				Syntax: `SHOW OPERATION <operation-id-or-name> [ASYNC|SYNC]`,
-				Note:   `Attach to and monitor a specific Long Running Operation by its operation ID or full operation name. ASYNC (default) returns current status, SYNC provides real-time monitoring (planned).`,
+				Note:   `Attach to and monitor a specific Long Running Operation by its operation ID or full operation name. ASYNC (default) returns current status, SYNC monitors the operation until it completes.`,
 			},
 		},
 		Pattern: regexp.MustCompile(`(?is)^SHOW\s+OPERATION\s+(?P<operation>.+?)(?:\s+(?P<mode>SYNC|ASYNC))?$`),
@@ -1433,9 +1433,9 @@ var clientSideStatementDefs = []*clientSideStatementDef{
 				Note:   `EARLY EXPERIMENTAL`,
 			},
 		},
-		Pattern: regexp.MustCompile(`(?is)^SHOW\s+QUERY\s+PROFILE\s+(?P<fingerprint>.*)$`),
+		Pattern: regexp.MustCompile(`(?is)^SHOW\s+QUERY\s+PROFILE(?:\s+(?P<fingerprint>.*))?$`),
 		HandleGroups: func(groups map[string]string) (Statement, error) {
-			fprint, err := strconv.ParseInt(strings.TrimSpace(groups["fingerprint"]), 10, 64)
+			fprint, err := parseQueryFingerprint("SHOW QUERY PROFILE", groups["fingerprint"])
 			if err != nil {
 				return nil, err
 			}
@@ -1455,7 +1455,7 @@ var clientSideStatementDefs = []*clientSideStatementDef{
 		},
 		Pattern: regexp.MustCompile(`(?is)^SHOW\s+QUERY\s+STATS(?:\s+(?P<fingerprint>.*))?$`),
 		HandleGroups: func(groups map[string]string) (Statement, error) {
-			fprint, err := strconv.ParseInt(strings.TrimSpace(groups["fingerprint"]), 10, 64)
+			fprint, err := parseQueryFingerprint("SHOW QUERY STATS", groups["fingerprint"])
 			if err != nil {
 				return nil, err
 			}
@@ -1829,4 +1829,12 @@ func parseExplainOptions(ss string) (map[string]*string, error) {
 		m[strings.ToUpper(before)] = lo.Ternary(found, lo.ToPtr(after), nil)
 	}
 	return m, nil
+}
+
+func parseQueryFingerprint(command, s string) (int64, error) {
+	fprint, err := strconv.ParseInt(strings.TrimSpace(s), 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("invalid fingerprint %q: expected %s <fingerprint> with an integer", strings.TrimSpace(s), command)
+	}
+	return fprint, nil
 }
